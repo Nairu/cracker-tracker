@@ -33,7 +33,10 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 <body>
 <style>
 .hero{background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) max(4vw,16px) 22px;background-image:linear-gradient(90deg,transparent calc(100% - 70px),rgba(255,255,255,.13) calc(100% - 70px) calc(100% - 46px),transparent calc(100% - 46px))}
-.hin{max-width:640px;margin:0 auto;padding-right:56px}
+.hero{container:hero/inline-size}
+.hin{max-width:44rem;margin:0 auto;padding-right:56px}
+@media (min-width:800px){.hero{background-image:none}.hin{padding-right:0}}
+@container hero (min-width:62rem){body[data-view=home] .hin{max-width:78rem}}
 .yr{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.875rem}
 .yb{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:99px;min-height:40px;padding:0 14px;font-weight:600}
 .hero h1{font-size:clamp(2.125rem,1.6rem + 3vw,3rem);margin:8px 0 10px}
@@ -44,7 +47,14 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 <header class="hero"><div id="hero"><div class="hin"><h1>Gift list</h1><p class="hs">Loading your list…</p></div></div></header>
 
 <style>
-.wrap{max-width:640px;margin:0 auto;padding:10px max(4vw,14px) 120px}
+.wrap{container:app/inline-size;padding:10px max(4vw,16px) 120px}
+.wrap>*{max-width:44rem;margin-inline:auto}
+/* Wide screens: dashboard on the left, the list on the right. Measured in rem, so larger text falls back to one column. */
+@container app (min-width:62rem){
+  body[data-view=home] .wrap>*{max-width:78rem}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:0 3.5rem;align-items:start}
+  .colB>.sh:first-child{margin-top:18px}
+}
 h2{font-size:1.375rem;margin:22px 0 10px}h3,h2.s3{font-size:1.125rem}
 .sh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 8px}.sh h2{margin:0}
 .lnk{background:none;border:0;color:var(--redi);font-weight:600;min-height:44px;padding:0 4px}
@@ -85,9 +95,10 @@ label.bud{display:flex;justify-content:space-between;align-items:center;gap:10px
 :root[data-theme=hc] .hero{border-bottom:2px solid #fff}
 :root[data-theme=hc] .hero,:root[data-big] .hero{background-image:none}:root[data-theme=hc] .hin,:root[data-big] .hin{padding-right:0}
 .yb{white-space:nowrap}.yr{flex-wrap:wrap}
+@container app (max-width:44rem){
 :root[data-big] .tag,:root[data-big] .todo,:root[data-big] .bd,:root[data-big] .gift{grid-template-columns:minmax(0,1fr)}
 :root[data-big] .tag>.st,:root[data-big] .todo>.ub,:root[data-big] .bd>.st{justify-self:start}
-:root[data-big] .bd .cal{display:none}:root[data-big] #fab{display:none!important}:root[data-big] .gift .pr{text-align:left}
+:root[data-big] .bd .cal{display:none}}:root[data-big] #fab{display:none!important}:root[data-big] .gift .pr{text-align:left}
 :root[data-theme=hc] .yb{border:1px solid #fff}
 :root[data-theme=hc] .tag,:root[data-theme=hc] .bd,:root[data-theme=hc] .todo,:root[data-theme=hc] .crow,:root[data-theme=hc] .btn,:root[data-theme=hc] .cardsl,:root[data-theme=hc] .st,:root[data-theme=hc] .ub,:root[data-theme=hc] .note,:root[data-theme=hc] .covb,:root[data-theme=hc] label.bud{border:2px solid #fff}
 :root[data-theme=hc] .lnk{text-decoration:underline;text-underline-offset:3px}
@@ -100,6 +111,7 @@ label.bud{display:flex;justify-content:space-between;align-items:center;gap:10px
 
 <style>
 .ov{position:fixed;inset:0;z-index:20;background:rgba(10,5,6,.5);display:none;align-items:flex-end;justify-content:center}.ov.on{display:flex}
+@media (min-width:720px){.ov{align-items:center;padding:24px}.ov .sheet{width:min(40rem,100%);max-height:calc(100dvh - 48px);border-radius:20px;padding-bottom:20px}#fab{display:none!important}}
 .sheet{width:min(640px,100%);max-height:92dvh;overflow:auto;background:var(--card);border-radius:20px 20px 0 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom));animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .shd{display:flex;justify-content:space-between;align-items:center}.x{width:44px;height:44px;border:0;background:var(--soft);border-radius:50%;font-size:1.375rem;line-height:1}
@@ -367,7 +379,8 @@ function render(){
   if(V.view==='hh'&&!S.households[hidOf(V.pid)])V.view='home';
   const v=V.view,home=v==='home',fk=focusKey(document.activeElement);
   $('#hero').innerHTML=home?heroHome():v==='hh'?heroHH():v==='cards'?heroCards():v==='todo'?heroTodo():heroPerson();
-  $('#app').innerHTML=home?inviteBanner()+stateBar()+nextUp()+bdays()+listHome():v==='hh'?bodyHH():v==='cards'?bodyCards():v==='todo'?bodyTodo():bodyPerson();
+  document.body.dataset.view=v;
+  $('#app').innerHTML=home?inviteBanner()+`<div class="cols"><div class="colA">${stateBar()+nextUp()+bdays()}</div><div class="colB">${listHome()}</div></div>`:v==='hh'?bodyHH():v==='cards'?bodyCards():v==='todo'?bodyTodo():bodyPerson();
   $('#fab').hidden=!canWrite||v==='cards'||v==='todo';$('#fab').textContent=home?'+ Person':'+ Gift';
   $('#ro').hidden=canWrite;
   if(fk&&!ov.classList.contains('on')){const el=findKey(fk);if(el&&el!==document.activeElement)el.focus({preventScroll:true})}
