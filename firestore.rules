@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The only two accounts that can use the app. Lower-case emails.
+    function household() {
+      return request.auth != null
+        && request.auth.token.email.lower() in ['you@example.com', 'wife@outlook.com'];
+    }
+
+    match /people/{id}  { allow read, write: if household(); }
+    match /gifts/{id}   { allow read, write: if household(); }
+    match /budgets/{id} { allow read, write: if household(); }
+
+    // "Only visible to me" gifts: each person's own, invisible to the other.
+    match /data/users/{uid}/{id} {
+      allow read, write: if household() && request.auth.uid == uid;
+    }
+  }
+}

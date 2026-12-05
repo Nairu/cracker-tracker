@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gift list</title>
+<meta name="theme-color" content="#a8102a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gifts">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, practical, phone-first household tool for two
+   IDEA: a parcel with a gift tag per person; the ribbon is the budget
+   PICTURE: red wrapping-paper band holding the season total and its ribbon bar
+   COLOUR and TYPE: paper white, gift-wrap red, holly green for "sorted"; Fraunces + Inter
+   LAYOUT: one 640px column, tags as cards, bottom sheets for editing */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121011);--card:light-dark(#ffffff,#1c1819);--ink:light-dark(#1d1a1c,#f2ece7);--mute:light-dark(#6d6569,#a89f9b);--line:light-dark(#ebe4df,#342c2d);--soft:light-dark(#f6f1ed,#241e1f);--red:light-dark(#a8102a,#6a0f1f);--redi:light-dark(#b8122b,#ff7183);--holly:light-dark(#0f6b4f,#5fd0a5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--redi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) max(4vw,16px) 22px;background-image:linear-gradient(90deg,transparent calc(100% - 70px),rgba(255,255,255,.13) calc(100% - 70px) calc(100% - 46px),transparent calc(100% - 46px))}
+.hin{max-width:640px;margin:0 auto;padding-right:56px}
+.yr{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.yb{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:99px;min-height:40px;padding:0 14px;font-weight:600}
+.hero h1{font-size:clamp(34px,9vw,48px);margin:14px 0 10px}
+.tot{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.tot b{font:600 clamp(30px,8vw,40px)/1 Fraunces,Georgia,serif}.tot span{opacity:.88}
+.bar{height:10px;border-radius:5px;background:rgba(255,255,255,.22);margin:12px 0 8px;overflow:hidden}.bar i{display:block;height:100%;background:#fff;border-radius:5px;transition:width .4s}.bar.over i{background:#ffcf4a}
+.hs{margin:0;font-size:15px;opacity:.92}.nt{margin:8px 0 0;font-size:15px;opacity:.92;white-space:pre-wrap}
+</style>
+<header class="hero"><div id="hero"><div class="hin"><h1>Gift list</h1><p class="hs">Loading your list…</p></div></div></header>
+
+<style>
+.wrap{max-width:640px;margin:0 auto;padding:10px max(4vw,14px) 120px}
+h2{font-size:22px;margin:22px 0 10px}h3{font-size:18px}
+.sh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 8px}.sh h2{margin:0}
+.lnk{background:none;border:0;color:var(--redi);font-weight:600;min-height:44px;padding:0 4px}
+.list{display:grid;gap:10px}
+.tag,.bd{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px 14px 38px}
+.tag::before{content:"";position:absolute;left:14px;top:50%;width:11px;height:11px;margin-top:-5.5px;border-radius:50%;border:2px solid var(--line);background:var(--bg)}
+.bd{padding-left:12px;grid-template-columns:auto minmax(0,1fr) auto}
+.who{display:grid;gap:2px}.who b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who small,.gt small{color:var(--mute);font-size:13px}
+.mini{display:block;height:5px;border-radius:3px;background:var(--soft);margin-top:6px;overflow:hidden}.mini i{display:block;height:100%;background:var(--holly)}.mini.over i{background:var(--redi)}
+.cal{display:grid;place-items:center;align-content:center;width:48px;height:52px;border-radius:10px;background:var(--soft);font-size:12px;color:var(--mute);line-height:1.1}.cal b{font:600 22px/1 Fraunces,Georgia,serif;color:var(--redi)}
+.st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;font-weight:600;padding:0 12px;min-height:34px;border-radius:99px;background:var(--soft);border:0}.st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+button.st{min-height:40px}
+.empty{padding:18px;border:1.5px dashed var(--line);border-radius:14px;text-align:center;color:var(--mute);margin-bottom:10px}.empty p{margin:0 0 10px}
+.rest{margin-top:22px}.rest summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.row{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}.row .name{color:var(--ink);text-align:left;font-weight:500}
+.occ{margin-top:6px}.occ.past{opacity:.82}.sm{color:var(--mute);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+label.bud{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:6px 6px 6px 14px;font-size:15px;color:var(--ink);margin:0 0 4px}
+.cur{display:flex;align-items:center;gap:6px}.cur input{flex:1}.bud input{width:7.5em;background:var(--card)}
+.gift{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.gt{background:none;border:0;padding:6px 0;text-align:left;display:grid;gap:2px;min-height:44px}.gt b{font-weight:500;overflow-wrap:anywhere}
+.pr{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:15px}.pr a{font-size:13px;color:var(--redi)}
+.lock{font-size:11px;font-weight:600;color:var(--holly);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:6px;white-space:nowrap}
+.none{color:var(--mute);font-size:15px;margin:6px 0}.hh{margin-top:34px}
+.note{margin:8px 0 12px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px}
+</style>
+<main class="wrap"><p class="note" id="msg" hidden></p><p class="note" id="ro" hidden>You can see this list but not change it.</p><div id="app"></div></main>
+
+<style>
+.ov{position:fixed;inset:0;z-index:20;background:rgba(10,5,6,.5);display:none;align-items:flex-end;justify-content:center}.ov.on{display:flex}
+.sheet{width:min(640px,100%);max-height:92dvh;overflow:auto;background:var(--card);border-radius:20px 20px 0 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.shd{display:flex;justify-content:space-between;align-items:center}.x{width:44px;height:44px;border:0;background:var(--soft);border-radius:50%;font-size:22px;line-height:1}
+.sheet label,.si label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:14px 0 6px}.sheet label small{font-weight:400}
+.sheet input,.sheet select,.sheet textarea,.bud input,.si input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}textarea{resize:vertical}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600}.seg button::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.three{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px}
+.sheet label.chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink);font-weight:500;min-height:44px}.chk input{width:22px!important;height:22px;min-height:0!important;flex:none}.chk small{color:var(--mute)}
+.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}.btn{min-height:46px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600}.pri{background:var(--red);border-color:var(--red);color:#fff;flex:1}.del{color:var(--redi)}
+#fab{position:fixed;right:max(16px,calc(50vw - 304px));bottom:calc(18px + env(safe-area-inset-bottom));z-index:5;min-height:52px;padding:0 22px;border-radius:99px;border:0;background:var(--red);color:#fff;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:.2s;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 14px;display:flex;gap:14px;align-items:center;z-index:30;width:max-content;max-width:calc(100% - 32px)}#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}#toast button{background:none;border:0;color:inherit;font-weight:700;text-decoration:underline;min-height:36px}
+</style>
+<button id="fab" data-act="fab" hidden>+ Person</button>
+<div class="ov" id="ov"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+
+/* Paste your web app config from Firebase console → Project settings → Your apps. It is not a secret; firestore.rules does the protecting. */
+const firebaseConfig={apiKey:'REPLACE_ME',authDomain:'REPLACE_ME.firebaseapp.com',projectId:'REPLACE_ME',appId:'REPLACE_ME'};
+
+const fbApp=initializeApp(firebaseConfig),auth=getAuth(fbApp);
+const fs=initializeFirestore(fbApp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+/* Thin adapter so the app code below talks to Firestore through the same small API it was written against. */
+const fdb={collection:path=>{const c=collection(fs,path);return{path,
+  doc:id=>{const r=id?doc(c,id):doc(c);return{id:r.id,path:r.path,set:d=>setDoc(r,d),update:d=>updateDoc(r,d),delete:()=>deleteDoc(r)}},
+  onSnapshot:(next,err)=>onSnapshot(c,s=>next({docs:s.docs.map(d=>({id:d.id,exists:true,data:()=>d.data()}))}),err)}}};
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const ST=['Idea','Chosen','Ordered','Arrived','Wrapped','Given'];
+const SC={Idea:'#8a8386',Chosen:'#c58a00',Ordered:'#2f6fd6',Arrived:'#7a4cc2',Wrapped:'var(--holly)',Given:'var(--ink)'};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const money=n=>{n=+n||0;return '£'+n.toLocaleString('en-GB',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})};
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const NOWY=today().getFullYear();
+let db=null,uid=null,canWrite=true,pending=false,ready=false;
+const S={people:{},gifts:{},budgets:{},priv:{}},got={},V={view:'home',pid:null,year:NOWY,restOpen:false};
+const byName=(a,b)=>(S.people[a].name||'').localeCompare(S.people[b].name||'');
+const occName=o=>!o?'Idea bank':o.startsWith('xmas-')?'Christmas '+o.slice(5):o.startsWith('bday-')?'Birthday '+o.slice(5):o;
+const occSort=o=>(+o.slice(5)||0)*10+(o.startsWith('xmas')?5:1);
+function nextBday(p){
+  if(!p||!p.bday)return null;const[m,d]=String(p.bday).split('-').map(Number);if(!m||!d)return null;
+  const t=today();let y=t.getFullYear(),dt=new Date(y,m-1,d);if(dt<t){y++;dt=new Date(y,m-1,d)}
+  return{dt,y,days:Math.round((dt-t)/864e5),age:p.byear?y-p.byear:null}
+}
+const when=n=>n.days===0?'today':n.days===1?'tomorrow':'in '+n.days+' days';
+const gifts=()=>[...Object.entries(S.gifts).map(([id,g])=>({...g,id,priv:false})),...Object.entries(S.priv).map(([id,g])=>({...g,id,priv:true}))].filter(g=>g.pid);
+const gFor=(pid,occ)=>gifts().filter(g=>g.pid===pid&&(g.occ||'')===occ).sort((a,b)=>ST.indexOf(a.status)-ST.indexOf(b.status)||(a.created||0)-(b.created||0));
+const spent=l=>l.reduce((s,g)=>s+(g.status!=='Idea'?(+g.price||0):0),0);
+const bKey=(occ,pid)=>occ+'__'+pid;
+const budget=(occ,pid)=>{const b=S.budgets[bKey(occ,pid)];return b&&b.amount!=null?+b.amount:null};
+function stage(l){
+  const real=l.filter(g=>g.status!=='Idea');
+  if(!real.length)return l.length?{t:l.length+(l.length>1?' ideas':' idea'),s:'Idea'}:{t:'Nothing yet',s:null};
+  const min=Math.min(...real.map(g=>Math.max(0,ST.indexOf(g.status))));return{t:ST[min],s:ST[min],done:min>=4}
+}
+function onList(occ){
+  const s=new Set();
+  for(const b of Object.values(S.budgets))if(b&&b.occ===occ&&S.people[b.pid])s.add(b.pid);
+  for(const g of gifts())if(g.occ===occ&&S.people[g.pid])s.add(g.pid);
+  return[...s].sort(byName)
+}
+const pill=(s,t)=>`<span class="st" style="--c:${s?SC[s]:'transparent'}">${esc(t)}</span>`;
+
+function heroHome(){
+  const occ='xmas-'+V.year,pids=onList(occ);let bud=0,sp=0,done=0;
+  for(const pid of pids){const l=gFor(pid,occ);bud+=budget(occ,pid)||0;sp+=spent(l);if(stage(l).done)done++}
+  const xd=Math.round((new Date(V.year,11,25)-today())/864e5);
+  const w=xd>1?xd+' days to go':xd===1?'Tomorrow':xd===0?'Today!':'All done';
+  const pct=bud?Math.min(100,sp/bud*100):0,over=bud&&sp>bud;
+  return `<div class="hin"><div class="yr"><button class="yb" data-act="yr" data-d="-1">‹ ${V.year-1}</button><span>${w}</span><button class="yb" data-act="yr" data-d="1">${V.year+1} ›</button></div>
+  <h1>Christmas ${V.year}</h1><div class="tot"><b>${money(sp)}</b><span>${bud?'of '+money(bud)+' budget':'spent'}</span></div>
+  <div class="bar${over?' over':''}"><i style="width:${pct}%"></i></div>
+  <p class="hs">${pids.length?`${done} of ${pids.length} sorted`:'Nobody on the list yet'}${over?` · ${money(sp-bud)} over`:bud?` · ${money(bud-sp)} left`:''}</p></div>`
+}
+function bdays(){
+  const l=Object.keys(S.people).map(id=>({id,p:S.people[id],n:nextBday(S.people[id])})).filter(x=>x.n&&x.n.days<=60).sort((a,b)=>a.n.days-b.n.days).slice(0,5);
+  if(!l.length)return '';
+  return `<h2>Birthdays coming up</h2><div class="list">${l.map(({id,p,n})=>{const st=stage(gFor(id,'bday-'+n.y));
+    return `<button class="bd" data-act="open" data-pid="${esc(id)}"><span class="cal"><b>${n.dt.getDate()}</b>${MON[n.dt.getMonth()]}</span><span class="who"><b>${esc(p.name)}</b><small>${DOW[n.dt.getDay()]} · ${when(n)}${n.age!=null?' · turns '+n.age:''}</small></span>${pill(st.s,st.t)}</button>`}).join('')}</div>`
+}
+function tagCard(pid,occ){
+  const p=S.people[pid],l=gFor(pid,occ),b=budget(occ,pid),sp=spent(l),st=stage(l),pct=b?Math.min(100,sp/b*100):0;
+  return `<button class="tag" data-act="open" data-pid="${esc(pid)}"><span class="who"><b>${esc(p.name)}</b><small>${b!=null?money(sp)+' of '+money(b):sp?money(sp)+' · no budget':'No budget set'}</small>${b?`<span class="mini${sp>b?' over':''}"><i style="width:${pct}%"></i></span>`:''}</span>${pill(st.s,st.t)}</button>`
+}
+function listHome(){
+  const occ='xmas-'+V.year,pids=onList(occ);
+  let h=`<div class="sh"><h2>The list</h2>${canWrite?'<button class="lnk" data-act="newp">+ Add person</button>':''}</div>`;
+  if(!pids.length){const prev=onList('xmas-'+(V.year-1));
+    h+=`<div class="empty"><p>No one on the ${V.year} list yet.</p>${prev.length&&canWrite?`<button class="btn pri" data-act="copy">Copy ${prev.length} ${prev.length>1?'people':'person'} from ${V.year-1}</button>`:''}</div>`}
+  h+=`<div class="list">${pids.map(pid=>tagCard(pid,occ)).join('')}</div>`;
+  const rest=Object.keys(S.people).filter(id=>!pids.includes(id)).sort(byName);
+  if(rest.length)h+=`<details class="rest"${V.restOpen?' open':''}><summary>Everyone else (${rest.length})</summary>${rest.map(id=>`<div class="row"><button class="lnk name" data-act="open" data-pid="${esc(id)}">${esc(S.people[id].name)}</button>${canWrite?`<button class="lnk" data-act="addto" data-pid="${esc(id)}">Add to ${V.year}</button>`:''}</div>`).join('')}</details>`;
+  return h+`<div class="sh" style="margin-top:36px"><button class="lnk" data-act="csv">Download everything (CSV)</button><button class="lnk" data-act="out" style="color:var(--mute)">Sign out</button></div>`
+}
+function heroPerson(){
+  const p=S.people[V.pid],n=nextBday(p);
+  return `<div class="hin"><div class="yr"><button class="yb" data-act="home">‹ The list</button>${canWrite?'<button class="yb" data-act="editp">Edit</button>':''}</div>
+  <h1>${esc(p.name)}</h1><p class="hs">${n?`Birthday ${n.dt.getDate()} ${MON[n.dt.getMonth()]} · ${when(n)}${n.age!=null?' · turns '+n.age:''}`:'No birthday saved'}</p>${p.notes?`<p class="nt">${esc(p.notes)}</p>`:''}</div>`
+}
+function giftRow(g){
+  const link=/^https:\/\//i.test(g.link||'')?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Link</a>`:'';
+  const meta=[g.tag&&'Tag '+g.tag,g.notes].filter(Boolean).map(esc).join(' · ');
+  return `<div class="gift"><button class="st" style="--c:${SC[g.status]||SC.Idea}" data-act="adv" data-id="${esc(g.id)}" data-priv="${g.priv?1:''}"${canWrite?'':' disabled'} aria-label="${esc(g.status||'Idea')}: tap to move on">${esc(g.status||'Idea')}</button><button class="gt" data-act="editg" data-id="${esc(g.id)}" data-priv="${g.priv?1:''}"><b>${esc(g.title)}${g.priv?'<span class="lock">only you</span>':''}</b>${meta?`<small>${meta}</small>`:''}</button><span class="pr">${g.price?money(g.price):''}${link?(g.price?'<br>':'')+link:''}</span></div>`
+}
+function section(pid,occ,cur,past){
+  const l=gFor(pid,occ),b=budget(occ,pid),sp=spent(l);
+  let h=`<section class="occ${past?' past':''}"><div class="sh"><h3>${esc(occName(occ))}</h3><span class="sm">${occ?money(sp)+(b!=null&&!past?' of '+money(b):''):l.length+' saved'}</span></div>`;
+  if(cur&&canWrite)h+=`<label class="bud">Budget <span class="cur">£<input inputmode="decimal" data-bud="${esc(occ)}" value="${b??''}" placeholder="None" aria-label="Budget for ${esc(occName(occ))}"></span></label>`;
+  h+=l.length?l.map(giftRow).join(''):`<p class="none">${occ?'Nothing yet.':'Jot ideas here whenever they come up. They stay until you use them.'}</p>`;
+  if(canWrite&&!past)h+=`<button class="lnk" data-act="newg" data-occ="${esc(occ)}">+ Add ${occ?'gift':'idea'}</button>`;
+  if(cur&&canWrite&&occ.startsWith('xmas-')&&S.budgets[bKey(occ,pid)]&&!l.length)h+=`<button class="lnk" data-act="rmx" data-occ="${esc(occ)}" style="color:var(--mute)">Take off the ${occ.slice(5)} list</button>`;
+  return h+'</section>'
+}
+function bodyPerson(){
+  const pid=V.pid,n=nextBday(S.people[pid]),occs=['xmas-'+V.year];if(n)occs.push('bday-'+n.y);
+  let h=occs.map(o=>section(pid,o,true)).join('')+section(pid,'',false);
+  const hist=[...new Set(gifts().filter(g=>g.pid===pid&&g.occ&&!occs.includes(g.occ)).map(g=>g.occ))].sort((a,b)=>occSort(b)-occSort(a));
+  if(hist.length)h+=`<h2 class="hh">Given before</h2>`+hist.map(o=>section(pid,o,false,true)).join('');
+  return h
+}
+function note(m){$('#msg').textContent=m;$('#msg').hidden=!m}
+function render(){
+  const a=document.activeElement;
+  if(a&&a.closest&&a.closest('#app')&&a.matches('input,textarea,select')){pending=true;return}
+  pending=false;if(!ready)return;
+  if(V.view==='person'&&!S.people[V.pid])V.view='home';
+  const home=V.view==='home';
+  $('#hero').innerHTML=home?heroHome():heroPerson();
+  $('#app').innerHTML=home?bdays()+listHome():bodyPerson();
+  $('#fab').hidden=!canWrite;$('#fab').textContent=home?'+ Person':'+ Gift';
+  $('#ro').hidden=canWrite;
+}
+
+/* writes: one at a time per document */
+const q={};
+function w(key,fn){const run=async()=>{try{await fn()}catch(e){toast(e&&e.code==='resource-exhausted'?'Storage limit reached. Delete some old gifts.':e&&e.code==='permission-denied'?"Couldn't save. This account isn't allowed to edit.":"Couldn't save. Try again.")}};q[key]=(q[key]||Promise.resolve()).then(run);return q[key]}
+const giftRef=(id,priv)=>priv?db.collection('data/users/'+uid).doc(id):db.collection('gifts').doc(id);
+const findG=(id,priv)=>{const g=(priv?S.priv:S.gifts)[id];return g?{...g,id,priv}:null};
+function setBudget(occ,pid,amount){const k=bKey(occ,pid);return w('b'+k,()=>db.collection('budgets').doc(k).set({occ,pid,amount}))}
+function advance(g){
+  if(!g||!canWrite)return;const i=Math.max(0,ST.indexOf(g.status));
+  if(i===ST.length-1){giftSheet(g);return}
+  w('g'+g.id,()=>{const cur=findG(g.id,g.priv);return giftRef(g.id,g.priv).update({status:ST[Math.max(0,ST.indexOf(cur?cur.status:g.status))+1]||'Given',updated:Date.now()})})
+}
+async function copyList(){const prev='xmas-'+(V.year-1),occ='xmas-'+V.year;for(const pid of onList(prev))await setBudget(occ,pid,budget(prev,pid))}
+function delGift(g){const{id,priv,...data}=g;w('g'+id,()=>giftRef(id,priv).delete());toast('Deleted “'+g.title+'”',()=>w('g'+id,()=>giftRef(id,priv).set(data)))}
+
+let tt;
+function toast(msg,undo){
+  const t=$('#toast');t.textContent='';const s=document.createElement('span');s.textContent=msg;t.append(s);
+  if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{t.classList.remove('on');undo()};t.append(b)}
+  t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),undo?6000:3500)
+}
+
+const ov=$('#ov'),sh=$('#sheet');
+function openSheet(html){sh.innerHTML=html;ov.classList.add('on');sh.querySelector('[data-x]').onclick=closeSheet;setTimeout(()=>{const f=sh.querySelector('[autofocus]');if(f)f.focus()},60)}
+function closeSheet(){ov.classList.remove('on');sh.innerHTML='';if(pending)render()}
+ov.addEventListener('click',e=>{if(e.target===ov)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('on'))closeSheet()});
+const head=t=>`<div class="shd"><h2>${t}</h2><button type="button" class="x" data-x aria-label="Close">×</button></div>`;
+const num=v=>{v=String(v||'').trim().replace(/[£,\s]/g,'');if(v==='')return null;const n=+v;return isFinite(n)&&n>=0?n:NaN};
+
+function occOptions(pid,cur){
+  const o=['','xmas-'+(V.year-1),'xmas-'+V.year,'xmas-'+(V.year+1)],n=nextBday(S.people[pid]);
+  if(n)o.push('bday-'+(n.y-1),'bday-'+n.y);if(cur&&!o.includes(cur))o.push(cur);
+  return o.map(x=>`<option value="${esc(x)}"${x===cur?' selected':''}>${esc(occName(x))}</option>`).join('')
+}
+function giftSheet(g,preset){
+  if(!canWrite)return;const isNew=!g;
+  if(isNew){const occ=preset.occ||'';g={pid:V.pid,title:'',status:occ?'Chosen':'Idea',occ,price:null,link:'',tag:'',notes:'',priv:false}}
+  let st=g.status||'Idea';
+  openSheet(`<form id="gf" novalidate>${head(isNew?(g.occ?'New gift':'New idea'):'Edit gift')}
+  <label for="gt">What</label><input id="gt" name="title" value="${esc(g.title)}"${isNew?' autofocus':''} autocomplete="off" placeholder="Lego Botanicals set">
+  <label>Stage</label><div class="seg">${ST.map(s=>`<button type="button" data-st="${s}" aria-pressed="${s===st}" style="--c:${SC[s]}">${s}</button>`).join('')}</div>
+  <div class="two"><div><label for="gp">Price</label><span class="cur">£<input id="gp" name="price" inputmode="decimal" value="${g.price??''}"></span></div><div><label for="gtag">Tag</label><input id="gtag" name="tag" value="${esc(g.tag)}" autocomplete="off"></div></div>
+  <div class="two"><div><label for="gpid">For</label><select id="gpid" name="pid">${Object.keys(S.people).sort(byName).map(id=>`<option value="${esc(id)}"${id===g.pid?' selected':''}>${esc(S.people[id].name)}</option>`).join('')}</select></div><div><label for="go">When</label><select id="go" name="occ">${occOptions(g.pid,g.occ||'')}</select></div></div>
+  <label for="gl">Link</label><input id="gl" name="link" inputmode="url" autocomplete="off" value="${esc(g.link)}" placeholder="https://">
+  <label for="gn">Notes</label><textarea id="gn" name="notes" rows="2">${esc(g.notes)}</textarea>
+  ${uid?`<label class="chk"><input type="checkbox" name="priv"${g.priv?' checked':''}> Only visible to me <small>(for gifts for each other)</small></label>`:''}
+  <div class="acts">${isNew?'':'<button type="button" class="btn del" data-del>Delete</button>'}<button class="btn pri">Save</button></div></form>`);
+  const f=$('#gf'),E=f.elements;
+  f.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{st=b.dataset.st;f.querySelectorAll('[data-st]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  E.pid.onchange=()=>{E.occ.innerHTML=occOptions(E.pid.value,E.occ.value)};
+  const del=f.querySelector('[data-del]');if(del)del.onclick=()=>{closeSheet();delGift(g)};
+  f.onsubmit=e=>{
+    e.preventDefault();const title=E.title.value.trim();if(!title){E.title.focus();return}
+    const price=num(E.price.value);if(Number.isNaN(price)){toast('Price must be a number');return}
+    let link=E.link.value.trim();if(link&&!/^https?:\/\//i.test(link))link='https://'+link;
+    const priv=!!(uid&&E.priv&&E.priv.checked);
+    const data={pid:E.pid.value,title,status:st,occ:E.occ.value,price,link,tag:E.tag.value.trim(),notes:E.notes.value.trim(),created:g.created||Date.now(),updated:Date.now()};
+    closeSheet();
+    if(isNew){const ref=priv?db.collection('data/users/'+uid).doc():db.collection('gifts').doc();w('g'+ref.id,()=>ref.set(data))}
+    else if(priv!==g.priv)w('g'+g.id,async()=>{await giftRef(g.id,priv).set(data);await giftRef(g.id,g.priv).delete()});
+    else w('g'+g.id,()=>giftRef(g.id,priv).set(data));
+  }
+}
+function personSheet(pid){
+  if(!canWrite)return;const p=pid?S.people[pid]:{name:'',bday:'',byear:null,notes:''};
+  const[bm,bd]=String(p.bday||'').split('-').map(Number);
+  openSheet(`<form id="pf" novalidate>${head(pid?'Edit person':'New person')}
+  <label for="pn">Name</label><input id="pn" name="name" value="${esc(p.name)}"${pid?'':' autofocus'} autocomplete="off">
+  <label>Birthday <small>(year optional, for ages)</small></label><div class="three"><select name="bd" aria-label="Day"><option value="">Day</option>${Array.from({length:31},(_,i)=>`<option${i+1===bd?' selected':''}>${i+1}</option>`).join('')}</select><select name="bm" aria-label="Month"><option value="">Month</option>${MON.map((m,i)=>`<option value="${i+1}"${i+1===bm?' selected':''}>${m}</option>`).join('')}</select><input name="by" inputmode="numeric" placeholder="Year" value="${p.byear||''}" aria-label="Birth year"></div>
+  <label for="pnt">Notes</label><textarea id="pnt" name="notes" rows="3" placeholder="Sizes, likes, already has…">${esc(p.notes)}</textarea>
+  ${pid?'':`<label class="chk"><input type="checkbox" name="add" checked> Add to the Christmas ${V.year} list</label>`}
+  <div class="acts">${pid?'<button type="button" class="btn del" data-del>Delete</button>':''}<button class="btn pri">Save</button></div></form>`);
+  const f=$('#pf'),E=f.elements,del=f.querySelector('[data-del]');
+  if(del)del.onclick=()=>{
+    if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again: delete with all gifts';return}
+    closeSheet();V.view='home';
+    w('p'+pid,async()=>{
+      for(const g of gifts().filter(g=>g.pid===pid))await giftRef(g.id,g.priv).delete();
+      for(const[k,b]of Object.entries(S.budgets))if(b&&b.pid===pid)await db.collection('budgets').doc(k).delete();
+      await db.collection('people').doc(pid).delete()});
+    render()
+  };
+  f.onsubmit=e=>{
+    e.preventDefault();const name=E.name.value.trim();if(!name){E.name.focus();return}
+    const d=+E.bd.value,m=+E.bm.value;if(!!d!==!!m){toast('Pick both a day and a month');return}
+    if(d&&new Date(2024,m-1,d).getMonth()!==m-1){toast("That date doesn't exist");return}
+    const y=+E.by.value.trim();if(E.by.value.trim()&&!(y>1900&&y<=NOWY)){toast('Year looks wrong');return}
+    const data={name,bday:d?String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'):'',byear:y||null,notes:E.notes.value.trim()};
+    closeSheet();
+    if(pid)w('p'+pid,()=>db.collection('people').doc(pid).set({...p,...data}));
+    else{const ref=db.collection('people').doc(),add=E.add&&E.add.checked;w('p'+ref.id,async()=>{await ref.set({...data,created:Date.now()});if(add)await setBudget('xmas-'+V.year,ref.id,null)})}
+  }
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,pid=b.dataset.pid;
+  if(a==='yr'){V.year+=+b.dataset.d;render()}
+  else if(a==='open'){V.view='person';V.pid=pid;render();scrollTo(0,0)}
+  else if(a==='home'){V.view='home';render()}
+  else if(a==='newp')personSheet(null);
+  else if(a==='editp')personSheet(V.pid);
+  else if(a==='newg')giftSheet(null,{occ:b.dataset.occ});
+  else if(a==='editg'){const g=findG(b.dataset.id,!!b.dataset.priv);if(g)giftSheet(g)}
+  else if(a==='adv')advance(findG(b.dataset.id,!!b.dataset.priv));
+  else if(a==='addto')setBudget('xmas-'+V.year,pid,null);
+  else if(a==='copy')copyList();
+  else if(a==='rmx'){const k=bKey(b.dataset.occ,V.pid);w('b'+k,()=>db.collection('budgets').doc(k).delete())}
+  else if(a==='fab'){if(V.view==='home')personSheet(null);else giftSheet(null,{occ:'xmas-'+V.year})}
+  else if(a==='csv')exportCsv();
+  else if(a==='out')signOut(auth);
+});
+function exportCsv(){
+  const c=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const rows=[['Person','Birthday','Birth year','Occasion','Item','Stage','Price','Link','Tag','Notes','Only me']];
+  for(const g of gifts()){const p=S.people[g.pid]||{};rows.push([p.name,p.bday,p.byear,occName(g.occ),g.title,g.status,g.price,g.link,g.tag,g.notes,g.priv?'yes':''])}
+  for(const[k,b]of Object.entries(S.budgets))if(b&&b.amount!=null)rows.push([(S.people[b.pid]||{}).name,'','',occName(b.occ),'(budget)','',b.amount,'','','',''])
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(c).join(',')).join('\n')],{type:'text/csv'}));
+  a.download='gift-list-'+new Date().toLocaleDateString('en-CA')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+document.addEventListener('change',e=>{
+  const i=e.target.closest&&e.target.closest('[data-bud]');if(!i)return;
+  const n=num(i.value);if(Number.isNaN(n)){toast('Budget must be a number');return}
+  const occ=i.dataset.bud;if(n===budget(occ,V.pid)&&S.budgets[bKey(occ,V.pid)])return;setBudget(occ,V.pid,n)
+});
+document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},0));
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.rest'))V.restOpen=e.target.open},true);
+
+function showSignIn(){
+  closeSheet();$('#fab').hidden=true;$('#ro').hidden=true;
+  $('#hero').innerHTML='<div class="hin"><h1>Gift list</h1><p class="hs">Sign in to see your list.</p></div>';
+  $('#app').innerHTML=`<form id="si" class="si" novalidate><label for="se">Email</label><input id="se" name="email" type="email" inputmode="email" autocomplete="username">
+  <label for="sp">Password</label><input id="sp" name="pw" type="password" autocomplete="current-password">
+  <div class="acts"><button type="button" class="btn" data-reset>Forgot password</button><button class="btn pri">Sign in</button></div></form>`;
+  const f=$('#si'),E=f.elements;
+  f.onsubmit=async e=>{e.preventDefault();try{await signInWithEmailAndPassword(auth,E.email.value.trim(),E.pw.value)}
+    catch(err){toast(err.code==='auth/too-many-requests'?'Too many tries. Wait a few minutes.':err.code==='auth/network-request-failed'?'No connection.':'Wrong email or password.')}};
+  f.querySelector('[data-reset]').onclick=async()=>{const em=E.email.value.trim();if(!em){toast('Type your email first');E.email.focus();return}
+    try{await sendPasswordResetEmail(auth,em)}catch(e){}toast('If that account exists, a reset email is on its way.')};
+}
+let unsubs=[],timer;
+const need=['people','gifts','budgets'];
+onAuthStateChanged(auth,u=>{
+  unsubs.forEach(f=>f());unsubs=[];ready=false;clearTimeout(timer);
+  for(const k of Object.keys(S))S[k]={};for(const k of Object.keys(got))delete got[k];
+  if(!u){db=null;uid=null;note('');showSignIn();return}
+  db=fdb;uid=u.uid;canWrite=true;
+  $('#app').innerHTML='';$('#hero').innerHTML='<div class="hin"><h1>Gift list</h1><p class="hs">Loading your list…</p></div>';
+  timer=setTimeout(()=>{if(!ready)note("Can't reach your saved list yet. Check your connection.")},10000);
+  const sub=(path,key)=>unsubs.push(db.collection(path).onSnapshot(s=>{
+    const o={};for(const d of s.docs)o[d.id]=d.data();S[key]=o;got[key]=true;
+    if(!ready&&need.every(k=>got[k])){ready=true;clearTimeout(timer);note('')}
+    render()
+  },e=>{clearTimeout(timer);note(e&&e.code==='permission-denied'?"This account isn't on the household list.":"Couldn't load the list right now.")}));
+  sub('people','people');sub('gifts','gifts');sub('budgets','budgets');sub('data/users/'+uid,'priv');
+});
+</script>
+</body>
+</html>
