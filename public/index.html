@@ -150,11 +150,20 @@ const gFor=(pid,occ)=>gifts().filter(g=>g.pid===pid&&(g.occ||'')===occ).sort((a,
 const spent=l=>l.reduce((s,g)=>s+(g.status!=='Idea'?(+g.price||0):0),0);
 const bKey=(occ,pid)=>occ+'__'+pid;
 const budget=(occ,pid)=>{const b=S.budgets[bKey(occ,pid)];return b&&b.amount!=null?+b.amount:null};
-function stage(l){
+function stage(l,posted){
   const real=l.filter(g=>g.status!=='Idea');
   if(!real.length)return l.length?{t:l.length+(l.length>1?' ideas':' idea'),s:'Idea'}:{t:'Nothing yet',s:null};
-  const min=Math.min(...real.map(g=>Math.max(0,ST.indexOf(g.status))));return{t:ST[min],s:ST[min],done:min>=4}
+  const min=Math.min(...real.map(g=>Math.max(0,ST.indexOf(g.status))));
+  return{t:posted&&ST[min]==='Wrapped'?'To post':posted&&ST[min]==='Given'?'Posted':ST[min],s:ST[min],done:min>=(posted?5:4)}
 }
+/* Delivery: how far ahead of the day a present must be posted. Days are counted back from Royal Mail's 2026
+   standard last posting dates (UK 2nd class 18 Dec; DE/FR/IE/NL/ES/BE/CH 15 Dec; rest of Europe and Australia 11 Dec;
+   USA/Canada 12 Dec; South Africa 2 Dec), rounded to be safe. A household's setting applies to everyone in it. */
+const SHIP={'':['Hand delivered',0],uk:['Posted in the UK',7],weu:['Posted to western Europe',10],eu:['Posted to the rest of Europe',14],
+  na:['Posted to the USA or Canada',13],anz:['Posted to Australia or NZ',14],row:['Posted further afield',23]};
+const shipOf=r=>{if(isHH(r))return(S.households[hidOf(r)]||{}).ship||'';const h=hhOf(r);return h?(S.households[h].ship||''):((S.people[r]||{}).ship||'')};
+const shipDays=r=>(SHIP[shipOf(r)]||SHIP[''])[1];
+const shipOpts=cur=>Object.entries(SHIP).map(([k,[l,d]])=>`<option value="${k}"${k===(cur||'')?' selected':''}>${l}${d?` (post ${d} days before)`:''}</option>`).join('');
 function onList(occ){
   const s=new Set();
   for(const b of Object.values(S.budgets))if(b&&b.occ===occ&&S.people[b.pid])s.add(b.pid);
@@ -170,7 +179,7 @@ const rName=r=>isHH(r)?hhName(hidOf(r)):((S.people[r]||{}).name||'');
 const members=hid=>Object.keys(S.people).filter(id=>S.people[id].hh===hid).sort(byName);
 const coveredList=(hid,occ)=>((S.households[hid]||{}).covered||{})[occ]||[];
 const isCovered=(pid,occ)=>{const h=hhOf(pid);return !!h&&coveredList(h,occ).includes(pid)};
-const pStage=(pid,occ)=>isCovered(pid,occ)?{t:'Household gift',s:'Covered',done:true}:stage(gFor(pid,occ));
+const pStage=(pid,occ)=>isCovered(pid,occ)?{t:'Household gift',s:'Covered',done:true}:stage(gFor(pid,occ),!!shipDays(pid));
 function hhOnList(occ){
   const s=new Set();
   for(const b of Object.values(S.budgets))if(b&&b.occ===occ&&isHH(b.pid)&&S.households[hidOf(b.pid)])s.add(hidOf(b.pid));
@@ -195,7 +204,7 @@ function heroHome(){
 /* ---- dashboard: state of the list and a prioritised to-do ----
    Each open step gets a do-by date: the occasion minus a typical lead time for that step.
    Items are sorted by that date, so the step with least slack comes first. */
-const LEAD={none:14,Idea:12,Chosen:10,Ordered:4,Arrived:1};
+const LEAD={none:14,Idea:12,Chosen:10,Ordered:4,Arrived:1,Wrapped:0};
 const fmtD=d=>`${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
 function occasions(){
   const t=today(),o=[],xmas=new Date(V.year,11,25);
@@ -205,21 +214,22 @@ function occasions(){
 }
 function todoItems(){
   const t=today(),items=[];
-  const add=(r,oc,step,what,gift)=>{const due=new Date(oc.date);due.setDate(due.getDate()-LEAD[step]);
+  const add=(r,oc,step,what,gift)=>{const due=new Date(oc.date);due.setDate(due.getDate()-shipDays(r)-LEAD[step]);
     items.push({r,oc,step,what,gift,due,late:due<t,days:Math.round((due-t)/864e5)})};
   for(const oc of occasions())for(const r of oc.recips){
     if(!isHH(r)&&isCovered(r,oc.occ))continue;
     const l=gFor(r,oc.occ),real=l.filter(g=>g.status!=='Idea');
     if(!real.length){if(isHH(r)&&!l.length)continue;add(r,oc,l.length?'Idea':'none',l.length?`Pick from ${l.length} idea${l.length>1?'s':''}`:isHH(r)?'Find a household gift':'Find a present');continue}
-    for(const g of real){if(g.status==='Chosen')add(r,oc,'Chosen','Order '+g.title,g);else if(g.status==='Ordered')add(r,oc,'Ordered','Waiting for '+g.title,g);else if(g.status==='Arrived')add(r,oc,'Arrived','Wrap '+g.title,g)}
+    for(const g of real){if(g.status==='Chosen')add(r,oc,'Chosen','Order '+g.title,g);else if(g.status==='Ordered')add(r,oc,'Ordered','Waiting for '+g.title,g);else if(g.status==='Arrived')add(r,oc,'Arrived','Wrap '+g.title,g);else if(g.status==='Wrapped'&&shipDays(r))add(r,oc,'Wrapped','Post '+g.title,g)}
   }
   return items.sort((a,b)=>a.due-b.due||(LEAD[b.step]-LEAD[a.step]))
 }
 const urg=i=>i.late?['Overdue','late']:i.days<=3?['Now','now']:i.days<=10?['Soon','soon']:['Later','later'];
 function todoRow(i){
   const [u,c]=urg(i),hh=isHH(i.r),act=hh?`data-act="openh" data-hid="${esc(hidOf(i.r))}"`:`data-act="open" data-pid="${esc(i.r)}"`;
-  const when=i.step==='Ordered'?(i.late?'Should have arrived by '+fmtD(i.due):'Due by '+fmtD(i.due)):(i.late?'Was due '+fmtD(i.due):'Do by '+fmtD(i.due));
-  return `<button class="todo" ${act}><span class="who"><b>${esc(i.what)}</b><small>${esc(rName(i.r))} · ${i.oc.label} · ${when}</small></span><span class="ub ${c}">${u}</span></button>`
+  const post=shipDays(i.r)?' · '+SHIP[shipOf(i.r)][0].replace('Posted','posting'):'';
+  const when=i.step==='Wrapped'?(i.late?'Last posting day was '+fmtD(i.due):'Post by '+fmtD(i.due)):i.step==='Ordered'?(i.late?'Should have arrived by '+fmtD(i.due):'Due by '+fmtD(i.due)):(i.late?'Was due '+fmtD(i.due):'Do by '+fmtD(i.due));
+  return `<button class="todo" ${act}><span class="who"><b>${esc(i.what)}</b><small>${esc(rName(i.r))} · ${i.oc.label}${post} · ${when}</small></span><span class="ub ${c}">${u}</span></button>`
 }
 function stateBar(){
   const occ='xmas-'+V.year,pids=onList(occ);if(!pids.length)return '';
@@ -241,12 +251,12 @@ function bodyTodo(){
   const it=todoItems();if(!it.length)return '<p class="none">Nothing to do for Christmas or birthdays in the next 45 days.</p>';
   const groups=[['Overdue',i=>i.late],['Next 3 days',i=>!i.late&&i.days<=3],['Next 10 days',i=>!i.late&&i.days>3&&i.days<=10],['Later',i=>!i.late&&i.days>10]];
   return groups.map(([n,f])=>{const g=it.filter(f);return g.length?`<h2>${n}</h2><div class="list">${g.map(todoRow).join('')}</div>`:''}).join('')+
-  `<p class="hint" style="margin-top:24px">Do-by dates count back from the day itself. Allow about 2 weeks to find a present, 12 days to choose between ideas, 10 days to order, 4 for delivery and 1 to wrap. Anything you post needs about a week more.</p>`
+  `<p class="hint" style="margin-top:24px">Do-by dates count back from the day itself. Allow about 2 weeks to find a present, 12 days to choose between ideas, 10 days to order, 4 for delivery and 1 to wrap. For anyone you post to, dates also count back from the last posting date for where they live: a week for the UK, 10 to 14 days for Europe, the USA, Canada, Australia and New Zealand, and 23 days further afield. Set this under Delivery for each person or household.</p>`
 }
 function bdays(){
   const l=Object.keys(S.people).map(id=>({id,p:S.people[id],n:nextBday(S.people[id])})).filter(x=>x.n&&x.n.days<=60).sort((a,b)=>a.n.days-b.n.days).slice(0,5);
   if(!l.length)return '';
-  return `<h2>Birthdays coming up</h2><div class="list">${l.map(({id,p,n})=>{const st=stage(gFor(id,'bday-'+n.y));
+  return `<h2>Birthdays coming up</h2><div class="list">${l.map(({id,p,n})=>{const st=stage(gFor(id,'bday-'+n.y),!!shipDays(id));
     return `<button class="bd" data-act="open" data-pid="${esc(id)}"><span class="cal"><b>${n.dt.getDate()}</b>${MON[n.dt.getMonth()]}</span><span class="who"><b>${esc(p.name)}</b><small>${DOW[n.dt.getDay()]} · ${when(n)}${n.age!=null?' · turns '+n.age:''}</small></span>${pill(st.s,st.t)}</button>`}).join('')}</div>`
 }
 function tagCard(pid,occ){
@@ -264,7 +274,7 @@ function listHome(){
   const hk=Object.keys(groups).sort((a,b)=>hhName(a).localeCompare(hhName(b)));
   if(pids.length){const cr=cardRows(),sent=cr.filter(r=>cardSent(r.key)).length;
     h+=`<button class="cardsl" data-act="cards"><span>Cards for ${V.year}</span><span class="sm">${sent} of ${cr.length} sent ›</span></button>`}
-  h+=hk.map(hid=>{const hl=gFor(HH+hid,occ),st=stage(hl);
+  h+=hk.map(hid=>{const hl=gFor(HH+hid,occ),st=stage(hl,!!shipDays(HH+hid));
     return `<div class="grp"><button class="hhh" data-act="openh" data-hid="${esc(hid)}"><span class="who"><b>${esc(hhName(hid))}</b><small>Household${hl.length?' gift · '+money(spent(hl)):''}</small></span>${hl.length?pill(st.s,st.t):'<span class="sm">›</span>'}</button><div class="list">${groups[hid].map(pid=>tagCard(pid,occ)).join('')}</div></div>`}).join('');
   if(loose.length)h+=`${hk.length?'<h3 class="grh">Not in a household</h3>':''}<div class="list">${loose.map(pid=>tagCard(pid,occ)).join('')}</div>`;
   const rest=Object.keys(S.people).filter(id=>!pids.includes(id)).sort(byName);
@@ -274,7 +284,7 @@ function listHome(){
 function heroPerson(){
   const p=S.people[V.pid],n=nextBday(p);
   return `<div class="hin"><div class="yr"><button class="yb" data-act="home">‹ The list</button>${canWrite?'<button class="yb" data-act="editp">Edit</button>':''}</div>
-  <h1>${esc(p.name)}</h1>${hhOf(V.pid)?`<button class="ln" data-act="openh" data-hid="${esc(p.hh)}">${esc(hhName(p.hh))} ›</button>`:''}<p class="hs">${n?`Birthday ${n.dt.getDate()} ${MON[n.dt.getMonth()]} · ${when(n)}${n.age!=null?' · turns '+n.age:''}`:'No birthday saved'}</p>${p.notes?`<p class="nt">${esc(p.notes)}</p>`:''}</div>`
+  <h1>${esc(p.name)}</h1>${shipOf(V.pid)?`<p class="hs" style="margin-bottom:4px">${SHIP[shipOf(V.pid)][0]}</p>`:''}${hhOf(V.pid)?`<button class="ln" data-act="openh" data-hid="${esc(p.hh)}">${esc(hhName(p.hh))} ›</button>`:''}<p class="hs">${n?`Birthday ${n.dt.getDate()} ${MON[n.dt.getMonth()]} · ${when(n)}${n.age!=null?' · turns '+n.age:''}`:'No birthday saved'}</p>${p.notes?`<p class="nt">${esc(p.notes)}</p>`:''}</div>`
 }
 function giftRow(g){
   const link=/^https:\/\//i.test(g.link||'')?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Link</a>`:'';
@@ -300,7 +310,7 @@ function bodyPerson(){
 function heroHH(){
   const hid=hidOf(V.pid),n=members(hid).length;
   return `<div class="hin"><div class="yr"><button class="yb" data-act="home">‹ The list</button>${canWrite?'<button class="yb" data-act="edith">Edit</button>':''}</div>
-  <h1>${esc(hhName(hid))}</h1><p class="hs">Household · ${n} ${n===1?'person':'people'}</p></div>`
+  <h1>${esc(hhName(hid))}</h1><p class="hs">Household · ${n} ${n===1?'person':'people'}${shipOf(V.pid)?' · '+SHIP[shipOf(V.pid)][0]:''}</p></div>`
 }
 function bodyHH(){
   const hid=hidOf(V.pid),hp=V.pid,occ='xmas-'+V.year,ms=members(hid),cov=coveredList(hid,occ);
@@ -414,6 +424,7 @@ function personSheet(pid){
   openSheet(`<form id="pf" novalidate>${head(pid?'Edit person':'New person')}
   <label for="pn">Name</label><input id="pn" name="name" value="${esc(p.name)}"${pid?'':' autofocus'} autocomplete="off">
   <label>Birthday <small>(year optional, for ages)</small></label><div class="three"><select name="bd" aria-label="Day"><option value="">Day</option>${Array.from({length:31},(_,i)=>`<option${i+1===bd?' selected':''}>${i+1}</option>`).join('')}</select><select name="bm" aria-label="Month"><option value="">Month</option>${MON.map((m,i)=>`<option value="${i+1}"${i+1===bm?' selected':''}>${m}</option>`).join('')}</select><input name="by" inputmode="numeric" placeholder="Year" value="${p.byear||''}" aria-label="Birth year"></div>
+  <label for="pship">Delivery <small>(a household's setting overrides this)</small></label><select id="pship" name="ship">${shipOpts(p.ship)}</select>
   <label for="phh">Household</label><select id="phh" name="hh"><option value="">None</option>${Object.keys(S.households).sort((a,b)=>hhName(a).localeCompare(hhName(b))).map(h=>`<option value="${esc(h)}"${h===p.hh?' selected':''}>${esc(hhName(h))}</option>`).join('')}<option value="__new">New household…</option></select>
   <input id="phn" name="hhnew" placeholder="Household name, e.g. Tarny, Ben &amp; kids" autocomplete="off" hidden style="margin-top:8px">
   <label for="pnt">Notes</label><textarea id="pnt" name="notes" rows="3" placeholder="Sizes, likes, already has…">${esc(p.notes)}</textarea>
@@ -436,7 +447,7 @@ function personSheet(pid){
     if(d&&new Date(2024,m-1,d).getMonth()!==m-1){toast("That date doesn't exist");return}
     const y=+E.by.value.trim();if(E.by.value.trim()&&!(y>1900&&y<=NOWY)){toast('Year looks wrong');return}
     let hh=E.hh.value;if(hh==='__new'){const n=E.hhnew.value.trim();if(!n){E.hhnew.focus();return}const r=db.collection('households').doc();hh=r.id;w('h'+r.id,()=>r.set({name:n,covered:{},created:Date.now()}))}
-    const data={name,bday:d?String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'):'',byear:y||null,notes:E.notes.value.trim(),hh};
+    const data={name,bday:d?String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'):'',byear:y||null,notes:E.notes.value.trim(),hh,ship:E.ship.value};
     closeSheet();
     if(pid)w('p'+pid,()=>db.collection('people').doc(pid).set({...p,...data}));
     else{const ref=db.collection('people').doc(),add=E.add&&E.add.checked;w('p'+ref.id,async()=>{await ref.set({...data,created:Date.now()});if(add)await setBudget('xmas-'+V.year,ref.id,null)})}
@@ -446,9 +457,10 @@ function personSheet(pid){
 function hhSheet(hid){
   if(!canWrite)return;const H=S.households[hid];if(!H)return;
   openSheet(`<form id="hf" novalidate>${head('Edit household')}<label for="hn">Name</label><input id="hn" name="name" value="${esc(H.name)}" autocomplete="off">
+  <label for="hs2">Delivery <small>(applies to everyone in it)</small></label><select id="hs2" name="ship">${shipOpts(H.ship)}</select>
   <div class="acts"><button type="button" class="btn del" data-del>Delete</button><button class="btn pri">Save</button></div></form>`);
   const f=$('#hf'),del=f.querySelector('[data-del]');
-  f.onsubmit=e=>{e.preventDefault();const n=f.elements.name.value.trim();if(!n)return;closeSheet();if(n!==H.name)w('h'+hid,()=>db.collection('households').doc(hid).update({name:n}))};
+  f.onsubmit=e=>{e.preventDefault();const n=f.elements.name.value.trim(),sp=f.elements.ship.value;if(!n)return;closeSheet();if(n!==H.name||sp!==(H.ship||''))w('h'+hid,()=>db.collection('households').doc(hid).update({name:n,ship:sp}))};
   del.onclick=()=>{
     if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again: delete household and its gifts';return}
     closeSheet();V.view='home';const hp=HH+hid;
