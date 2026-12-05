@@ -32,7 +32,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .hin{max-width:640px;margin:0 auto;padding-right:56px}
 .yr{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
 .yb{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:99px;min-height:40px;padding:0 14px;font-weight:600}
-.hero h1{font-size:clamp(34px,9vw,48px);margin:14px 0 10px}
+.hero h1{font-size:clamp(34px,9vw,48px);margin:8px 0 10px}
 .tot{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.tot b{font:600 clamp(30px,8vw,40px)/1 Fraunces,Georgia,serif}.tot span{opacity:.88}
 .bar{height:10px;border-radius:5px;background:rgba(255,255,255,.22);margin:12px 0 8px;overflow:hidden}.bar i{display:block;height:100%;background:#fff;border-radius:5px;transition:width .4s}.bar.over i{background:#ffcf4a}
 .hs{margin:0;font-size:15px;opacity:.92}.nt{margin:8px 0 0;font-size:15px;opacity:.92;white-space:pre-wrap}
@@ -64,6 +64,9 @@ label.bud{display:flex;justify-content:space-between;align-items:center;gap:10px
 .pr{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:15px}.pr a{font-size:13px;color:var(--redi)}
 .lock{font-size:11px;font-weight:600;color:var(--holly);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:6px;white-space:nowrap}
 .none{color:var(--mute);font-size:15px;margin:6px 0}.hh{margin-top:34px}
+.ln{background:none;border:0;color:#fff;font-weight:600;min-height:40px;padding:0;margin-top:6px;opacity:.92;text-decoration:underline dotted;text-underline-offset:4px}
+.inv p{margin:0 0 4px}.inv .acts{margin-top:8px}.hint{color:var(--mute);font-size:13px;margin:6px 0 0}
+.row2{display:flex;gap:8px}.row2 input{flex:1}.row2 .btn{flex:none}.row small{color:var(--mute)}.row span{padding:10px 0;overflow-wrap:anywhere}
 .note{margin:8px 0 12px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px}
 </style>
 <main class="wrap"><p class="note" id="msg" hidden></p><p class="note" id="ro" hidden>You can see this list but not change it.</p><div id="app"></div></main>
@@ -89,7 +92,7 @@ label.bud{display:flex;justify-content:space-between;align-items:center;gap:10px
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot,query,where,arrayUnion,arrayRemove,writeBatch} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 
 /* Paste your web app config from Firebase console → Project settings → Your apps. It is not a secret; firestore.rules does the protecting. */
 const firebaseConfig={apiKey:'REPLACE_ME',authDomain:'REPLACE_ME.firebaseapp.com',projectId:'REPLACE_ME',appId:'REPLACE_ME'};
@@ -97,7 +100,9 @@ const firebaseConfig={apiKey:'REPLACE_ME',authDomain:'REPLACE_ME.firebaseapp.com
 const fbApp=initializeApp(firebaseConfig),auth=getAuth(fbApp);
 const fs=initializeFirestore(fbApp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 /* Thin adapter so the app code below talks to Firestore through the same small API it was written against. */
-const fdb={collection:path=>{const c=collection(fs,path);return{path,
+/* Every app path lives under the current list: lists/{curList}/people, …/gifts, …/budgets, …/users/{uid}/gifts */
+let curList=null;
+const fdb={collection:path=>{const c=collection(fs,'lists/'+curList+'/'+path);return{path,
   doc:id=>{const r=id?doc(c,id):doc(c);return{id:r.id,path:r.path,set:d=>setDoc(r,d),update:d=>updateDoc(r,d),delete:()=>deleteDoc(r)}},
   onSnapshot:(next,err)=>onSnapshot(c,s=>next({docs:s.docs.map(d=>({id:d.id,exists:true,data:()=>d.data()}))}),err)}}};
 
@@ -146,6 +151,7 @@ function heroHome(){
   const w=xd>1?xd+' days to go':xd===1?'Tomorrow':xd===0?'Today!':'All done';
   const pct=bud?Math.min(100,sp/bud*100):0,over=bud&&sp>bud;
   return `<div class="hin"><div class="yr"><button class="yb" data-act="yr" data-d="-1">‹ ${V.year-1}</button><span>${w}</span><button class="yb" data-act="yr" data-d="1">${V.year+1} ›</button></div>
+  <button class="ln" data-act="lists">${esc((lists[curList]||{}).name||'List')} ▾</button>
   <h1>Christmas ${V.year}</h1><div class="tot"><b>${money(sp)}</b><span>${bud?'of '+money(bud)+' budget':'spent'}</span></div>
   <div class="bar${over?' over':''}"><i style="width:${pct}%"></i></div>
   <p class="hs">${pids.length?`${done} of ${pids.length} sorted`:'Nobody on the list yet'}${over?` · ${money(sp-bud)} over`:bud?` · ${money(bud-sp)} left`:''}</p></div>`
@@ -197,14 +203,16 @@ function bodyPerson(){
   return h
 }
 function note(m){$('#msg').textContent=m;$('#msg').hidden=!m}
+const busy=()=>{const a=document.activeElement;return !!(a&&a.closest&&a.closest('#app')&&a.matches('input,textarea,select'))};
 function render(){
-  const a=document.activeElement;
-  if(a&&a.closest&&a.closest('#app')&&a.matches('input,textarea,select')){pending=true;return}
-  pending=false;if(!ready)return;
+  if(busy()){pending=true;return}
+  pending=false;if(!uid)return;
+  if(!curList){showWelcome();return}
+  if(!ready)return;
   if(V.view==='person'&&!S.people[V.pid])V.view='home';
   const home=V.view==='home';
   $('#hero').innerHTML=home?heroHome():heroPerson();
-  $('#app').innerHTML=home?bdays()+listHome():bodyPerson();
+  $('#app').innerHTML=home?inviteBanner()+bdays()+listHome():bodyPerson();
   $('#fab').hidden=!canWrite;$('#fab').textContent=home?'+ Person':'+ Gift';
   $('#ro').hidden=canWrite;
 }
@@ -212,7 +220,8 @@ function render(){
 /* writes: one at a time per document */
 const q={};
 function w(key,fn){const run=async()=>{try{await fn()}catch(e){toast(e&&e.code==='resource-exhausted'?'Storage limit reached. Delete some old gifts.':e&&e.code==='permission-denied'?"Couldn't save. This account isn't allowed to edit.":"Couldn't save. Try again.")}};q[key]=(q[key]||Promise.resolve()).then(run);return q[key]}
-const giftRef=(id,priv)=>priv?db.collection('data/users/'+uid).doc(id):db.collection('gifts').doc(id);
+const privPath=()=>'users/'+uid+'/gifts';
+const giftRef=(id,priv)=>priv?db.collection(privPath()).doc(id):db.collection('gifts').doc(id);
 const findG=(id,priv)=>{const g=(priv?S.priv:S.gifts)[id];return g?{...g,id,priv}:null};
 function setBudget(occ,pid,amount){const k=bKey(occ,pid);return w('b'+k,()=>db.collection('budgets').doc(k).set({occ,pid,amount}))}
 function advance(g){
@@ -232,7 +241,7 @@ function toast(msg,undo){
 
 const ov=$('#ov'),sh=$('#sheet');
 function openSheet(html){sh.innerHTML=html;ov.classList.add('on');sh.querySelector('[data-x]').onclick=closeSheet;setTimeout(()=>{const f=sh.querySelector('[autofocus]');if(f)f.focus()},60)}
-function closeSheet(){ov.classList.remove('on');sh.innerHTML='';if(pending)render()}
+function closeSheet(){ov.classList.remove('on');sh.innerHTML='';sh.onclick=null;if(pending)render()}
 ov.addEventListener('click',e=>{if(e.target===ov)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('on'))closeSheet()});
 const head=t=>`<div class="shd"><h2>${t}</h2><button type="button" class="x" data-x aria-label="Close">×</button></div>`;
@@ -267,7 +276,7 @@ function giftSheet(g,preset){
     const priv=!!(uid&&E.priv&&E.priv.checked);
     const data={pid:E.pid.value,title,status:st,occ:E.occ.value,price,link,tag:E.tag.value.trim(),notes:E.notes.value.trim(),created:g.created||Date.now(),updated:Date.now()};
     closeSheet();
-    if(isNew){const ref=priv?db.collection('data/users/'+uid).doc():db.collection('gifts').doc();w('g'+ref.id,()=>ref.set(data))}
+    if(isNew){const ref=priv?db.collection(privPath()).doc():db.collection('gifts').doc();w('g'+ref.id,()=>ref.set(data))}
     else if(priv!==g.priv)w('g'+g.id,async()=>{await giftRef(g.id,priv).set(data);await giftRef(g.id,g.priv).delete()});
     else w('g'+g.id,()=>giftRef(g.id,priv).set(data));
   }
@@ -319,6 +328,9 @@ document.addEventListener('click',e=>{
   else if(a==='fab'){if(V.view==='home')personSheet(null);else giftSheet(null,{occ:'xmas-'+V.year})}
   else if(a==='csv')exportCsv();
   else if(a==='out')signOut(auth);
+  else if(a==='lists')listSheet();
+  else if(a==='join'){const id=b.dataset.l;want=id;w('L'+id,()=>updateDoc(listRef(id),{members:arrayUnion(uid),invites:arrayRemove(myEmail),['emails.'+uid]:myEmail}))}
+  else if(a==='decline'){const id=b.dataset.l;w('L'+id,()=>updateDoc(listRef(id),{invites:arrayRemove(myEmail)}))}
 });
 function exportCsv(){
   const c=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -326,7 +338,7 @@ function exportCsv(){
   for(const g of gifts()){const p=S.people[g.pid]||{};rows.push([p.name,p.bday,p.byear,occName(g.occ),g.title,g.status,g.price,g.link,g.tag,g.notes,g.priv?'yes':''])}
   for(const[k,b]of Object.entries(S.budgets))if(b&&b.amount!=null)rows.push([(S.people[b.pid]||{}).name,'','',occName(b.occ),'(budget)','',b.amount,'','','',''])
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(c).join(',')).join('\n')],{type:'text/csv'}));
-  a.download='gift-list-'+new Date().toLocaleDateString('en-CA')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+  a.download=((lists[curList]||{}).name||'gift-list').replace(/[^\w-]+/g,'-')+'-'+new Date().toLocaleDateString('en-CA')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 document.addEventListener('change',e=>{
   const i=e.target.closest&&e.target.closest('[data-bud]');if(!i)return;
@@ -348,21 +360,86 @@ function showSignIn(){
   f.querySelector('[data-reset]').onclick=async()=>{const em=E.email.value.trim();if(!em){toast('Type your email first');E.email.focus();return}
     try{await sendPasswordResetEmail(auth,em)}catch(e){}toast('If that account exists, a reset email is on its way.')};
 }
-let unsubs=[],timer;
+/* ---- lists: membership, invites, switching ---- */
+let want=null,lists={},invites={},myEmail='',gotL=false,gotI=false,topUnsubs=[],dataUnsubs=[],timer;
 const need=['people','gifts','budgets'];
-onAuthStateChanged(auth,u=>{
-  unsubs.forEach(f=>f());unsubs=[];ready=false;clearTimeout(timer);
-  for(const k of Object.keys(S))S[k]={};for(const k of Object.keys(got))delete got[k];
-  if(!u){db=null;uid=null;note('');showSignIn();return}
-  db=fdb;uid=u.uid;canWrite=true;
-  $('#app').innerHTML='';$('#hero').innerHTML='<div class="hin"><h1>Gift list</h1><p class="hs">Loading your list…</p></div>';
+const listRef=id=>doc(fs,'lists',id);
+const getPref=()=>{try{return localStorage.getItem('giftlist.list')}catch(e){return null}};
+const setPref=id=>{try{localStorage.setItem('giftlist.list',id)}catch(e){}};
+const loadingHero='<div class="hin"><h1>Gift list</h1><p class="hs">Loading your list…</p></div>';
+function closeList(){dataUnsubs.forEach(f=>f());dataUnsubs=[];ready=false;clearTimeout(timer);curList=null;for(const k of Object.keys(S))S[k]={};for(const k of Object.keys(got))delete got[k]}
+function openList(id){
+  closeList();curList=id;V.view='home';setPref(id);
+  $('#app').innerHTML='';$('#hero').innerHTML=loadingHero;
   timer=setTimeout(()=>{if(!ready)note("Can't reach your saved list yet. Check your connection.")},10000);
-  const sub=(path,key)=>unsubs.push(db.collection(path).onSnapshot(s=>{
+  const sub=(path,key)=>dataUnsubs.push(db.collection(path).onSnapshot(s=>{
     const o={};for(const d of s.docs)o[d.id]=d.data();S[key]=o;got[key]=true;
     if(!ready&&need.every(k=>got[k])){ready=true;clearTimeout(timer);note('')}
     render()
-  },e=>{clearTimeout(timer);note(e&&e.code==='permission-denied'?"This account isn't on the household list.":"Couldn't load the list right now.")}));
-  sub('people','people');sub('gifts','gifts');sub('budgets','budgets');sub('data/users/'+uid,'priv');
+  },e=>{clearTimeout(timer);if(!(e&&e.code==='permission-denied'))note("Couldn't load the list right now.")}));
+  sub('people','people');sub('gifts','gifts');sub('budgets','budgets');sub(privPath(),'priv');
+}
+function pickList(){
+  if(!gotL||!gotI)return;
+  if(want&&lists[want]){const id=want;want=null;openList(id);return}
+  if(curList&&lists[curList]){render();return}
+  const ids=Object.keys(lists).sort((a,b)=>(lists[a].created||0)-(lists[b].created||0)),pref=getPref();
+  if(ids.length){openList(lists[pref]?pref:ids[0]);return}
+  closeList();render();
+}
+const inviteBanner=()=>Object.entries(invites).filter(([id])=>!lists[id]).map(([id,l])=>{const by=l.emails&&l.emails[l.owner];
+  return `<div class="note inv"><p><b>${esc(l.name)}</b> was shared with you${by?' by '+esc(by):''}.</p><div class="acts"><button class="btn" data-act="decline" data-l="${esc(id)}">No thanks</button><button class="btn pri" data-act="join" data-l="${esc(id)}">Join</button></div></div>`}).join('');
+function showWelcome(){
+  $('#fab').hidden=true;$('#ro').hidden=true;
+  $('#hero').innerHTML=`<div class="hin"><h1>Gift list</h1><p class="hs">Signed in as ${esc(myEmail)}</p></div>`;
+  $('#app').innerHTML=inviteBanner()+`<form id="nl" class="si" novalidate><h2>${Object.keys(invites).length?'Or start your own':'Start your list'}</h2><label for="nln">Name</label><input id="nln" placeholder="Our gifts" autocomplete="off"><div class="acts"><button class="btn pri">Create list</button></div></form>
+  <div class="sh" style="margin-top:36px"><span></span><button class="lnk" data-act="out" style="color:var(--mute)">Sign out</button></div>`;
+  $('#nl').onsubmit=e=>{e.preventDefault();createList($('#nln').value.trim()||'Our gifts')};
+}
+function createList(name){const r=doc(collection(fs,'lists'));want=r.id;w('L'+r.id,()=>setDoc(r,{name,owner:uid,members:[uid],invites:[],emails:{[uid]:myEmail},created:Date.now()}))}
+function listSheet(){
+  const L=lists[curList];if(!L)return;const own=L.owner===uid,em=L.emails||{},mem=L.members||[];
+  const others=Object.keys(lists).filter(id=>id!==curList).sort((a,b)=>(lists[a].created||0)-(lists[b].created||0));
+  openSheet(`${head('Lists')}
+  ${others.length?`<label>Switch to</label><div class="list">${others.map(id=>{const n=(lists[id].members||[]).length;return `<button class="tag" data-l="switch" data-id="${esc(id)}"><span class="who"><b>${esc(lists[id].name)}</b><small>${n} member${n>1?'s':''}</small></span></button>`}).join('')}</div>`:''}
+  ${own?`<label for="lnm">This list's name</label><div class="row2"><input id="lnm" value="${esc(L.name)}" autocomplete="off"><button class="btn" data-l="rename">Rename</button></div>`:`<h3 style="margin-top:18px">${esc(L.name)}</h3>`}
+  <label>Shared with</label>
+  ${mem.map(m=>`<div class="row"><span>${esc(em[m]||'Unknown account')} <small>${m===L.owner?'owner':''}${m===uid?(m===L.owner?', ':'')+'you':''}</small></span>${own&&m!==uid?`<button class="lnk" data-l="remove" data-id="${esc(m)}">Remove</button>`:''}</div>`).join('')}
+  ${(L.invites||[]).map(e=>`<div class="row"><span>${esc(e)} <small>invited</small></span>${own?`<button class="lnk" data-l="uninvite" data-id="${esc(e)}">Cancel</button>`:''}</div>`).join('')}
+  ${own?`<label for="linv">Invite someone</label><div class="row2"><input id="linv" type="email" inputmode="email" autocomplete="off" placeholder="name@outlook.com"><button class="btn" data-l="invite">Invite</button></div><p class="hint">They need an account first. The invite shows up next time they open the app. Everyone on a list can see and edit it, apart from gifts marked "only visible to me".</p>`:''}
+  <div class="acts">${own?'<button class="btn del" data-l="del">Delete this list</button>':'<button class="btn del" data-l="leave">Leave this list</button>'}</div>
+  <label for="lnew" style="margin-top:28px">Start another list</label><div class="row2"><input id="lnew" placeholder="Dad's gifts" autocomplete="off"><button class="btn" data-l="create">Create</button></div>`);
+  sh.onclick=async e=>{
+    const b=e.target.closest('[data-l]');if(!b)return;const a=b.dataset.l,id=b.dataset.id,lid=curList,ref=listRef(lid);
+    if(a==='switch'){closeSheet();openList(id)}
+    else if(a==='rename'){const n=$('#lnm').value.trim();if(n&&n!==L.name){await w('L'+lid,()=>updateDoc(ref,{name:n}));toast('Renamed')}}
+    else if(a==='invite'){const v=$('#linv').value.trim().toLowerCase();
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('That email looks wrong');return}
+      if(Object.entries(em).some(([u,x])=>x===v&&mem.includes(u))){toast('Already on this list');return}
+      await w('L'+lid,()=>updateDoc(ref,{invites:arrayUnion(v)}));listSheet()}
+    else if(a==='uninvite'){await w('L'+lid,()=>updateDoc(ref,{invites:arrayRemove(id)}));listSheet()}
+    else if(a==='remove'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again';return}await w('L'+lid,()=>updateDoc(ref,{members:arrayRemove(id)}));listSheet()}
+    else if(a==='leave'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again: leave '+L.name;return}closeSheet();w('L'+lid,()=>updateDoc(ref,{members:arrayRemove(uid)}))}
+    else if(a==='create'){const n=$('#lnew').value.trim();if(!n){$('#lnew').focus();return}closeSheet();createList(n)}
+    else if(a==='del'){
+      if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again: delete the list and everything in it';return}
+      closeSheet();
+      const refs=[...Object.keys(S.people).map(i=>doc(fs,'lists',lid,'people',i)),...Object.keys(S.gifts).map(i=>doc(fs,'lists',lid,'gifts',i)),
+        ...Object.keys(S.budgets).map(i=>doc(fs,'lists',lid,'budgets',i)),...Object.keys(S.priv).map(i=>doc(fs,'lists',lid,'users',uid,'gifts',i))];
+      w('L'+lid,async()=>{for(let i=0;i<refs.length;i+=400){const bt=writeBatch(fs);refs.slice(i,i+400).forEach(r=>bt.delete(r));await bt.commit()}await deleteDoc(ref)});
+    }
+  };
+}
+onAuthStateChanged(auth,u=>{
+  topUnsubs.forEach(f=>f());topUnsubs=[];closeList();lists={};invites={};gotL=gotI=false;
+  if(!u){db=null;uid=null;note('');showSignIn();return}
+  db=fdb;uid=u.uid;myEmail=(u.email||'').toLowerCase();canWrite=true;
+  $('#app').innerHTML='';$('#hero').innerHTML=loadingHero;
+  const lq=(field,val,set)=>topUnsubs.push(onSnapshot(query(collection(fs,'lists'),where(field,'array-contains',val)),s=>{
+    const o={};for(const d of s.docs)o[d.id]=d.data();set(o);pickList()},
+    ()=>{set({});note("Couldn't load your lists right now.");pickList()}));
+  lq('members',uid,o=>{lists=o;gotL=true});
+  if(myEmail)lq('invites',myEmail,o=>{invites=o;gotI=true});else gotI=true;
 });
 </script>
 </body>

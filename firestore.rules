@@ -1,19 +1,75 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // The only two accounts that can use the app. Lower-case emails.
-    function household() {
-      return request.auth != null
-        && request.auth.token.email.lower() in ['you@example.com', 'wife@outlook.com'];
+
+    // Accounts are created by hand in the Firebase console, with sign-up turned off.
+    // That is what stops strangers signing up, so keep it off.
+    function signedIn() { return request.auth != null && request.auth.token.email is string; }
+    function me() { return request.auth.uid; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isMember(l) {
+      return signedIn() && me() in get(/databases/$(database)/documents/lists/$(l)).data.members;
     }
+    function onlyChanged(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function membersNow() { return request.resource.data.members.toSet(); }
+    function membersBefore() { return resource.data.members.toSet(); }
+    function invitesNow() { return request.resource.data.invites.toSet(); }
+    function invitesBefore() { return resource.data.invites.toSet(); }
 
-    match /people/{id}  { allow read, write: if household(); }
-    match /gifts/{id}   { allow read, write: if household(); }
-    match /budgets/{id} { allow read, write: if household(); }
+    match /lists/{l} {
+      // Members read their lists; invited people read the list they were invited to.
+      allow read: if signedIn()
+        && (me() in resource.data.members || myEmail() in resource.data.invites);
 
-    // "Only visible to me" gifts: each person's own, invisible to the other.
-    match /data/users/{uid}/{id} {
-      allow read, write: if household() && request.auth.uid == uid;
+      // Anyone signed in can start a list, owned by and containing only themselves.
+      allow create: if signedIn()
+        && request.resource.data.owner == me()
+        && request.resource.data.members == [me()]
+        && request.resource.data.invites is list
+        && request.resource.data.emails is map;
+
+      // Owner: rename, invite, cancel invites, remove members. Cannot hand over or drop themselves.
+      allow update: if signedIn()
+        && resource.data.owner == me()
+        && request.resource.data.owner == me()
+        && me() in request.resource.data.members
+        && request.resource.data.invites is list;
+
+      // Invited person: join (add yourself, drop your invite, record your email).
+      allow update: if signedIn()
+        && myEmail() in resource.data.invites
+        && onlyChanged(['members', 'invites', 'emails'])
+        && membersNow() == membersBefore().union([me()].toSet())
+        && invitesNow() == invitesBefore().difference([myEmail()].toSet())
+        && request.resource.data.emails.diff(resource.data.emails).affectedKeys().hasOnly([me()])
+        && request.resource.data.emails[me()] == myEmail();
+
+      // Invited person: decline.
+      allow update: if signedIn()
+        && myEmail() in resource.data.invites
+        && onlyChanged(['invites'])
+        && invitesNow() == invitesBefore().difference([myEmail()].toSet());
+
+      // Member who isn't the owner: leave.
+      allow update: if signedIn()
+        && me() in resource.data.members
+        && resource.data.owner != me()
+        && onlyChanged(['members'])
+        && membersNow() == membersBefore().difference([me()].toSet());
+
+      allow delete: if signedIn() && resource.data.owner == me();
+
+      // The list's shared data: any member.
+      match /{col}/{id} {
+        allow read, write: if col in ['people', 'gifts', 'budgets'] && isMember(l);
+      }
+
+      // "Only visible to me" gifts: a member's own, invisible to everyone else on the list.
+      match /users/{uid}/gifts/{id} {
+        allow read, write: if isMember(l) && me() == uid;
+      }
     }
   }
 }
