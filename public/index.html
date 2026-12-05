@@ -67,6 +67,13 @@ label.bud{display:flex;justify-content:space-between;align-items:center;gap:10px
 .ln{background:none;border:0;color:#fff;font-weight:600;min-height:40px;padding:0;margin-top:6px;opacity:.92;text-decoration:underline dotted;text-underline-offset:4px}
 .inv p{margin:0 0 4px}.inv .acts{margin-top:8px}.hint{color:var(--mute);font-size:13px;margin:6px 0 0}
 .row2{display:flex;gap:8px}.row2 input{flex:1}.row2 .btn{flex:none}.row small{color:var(--mute)}.row span{padding:10px 0;overflow-wrap:anywhere}
+.grp{margin-top:14px}.hhh{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:2px solid var(--line);padding:10px 2px 8px;margin-bottom:10px;text-align:left}.hhh b{font:600 18px/1.2 Fraunces,Georgia,serif}
+.grh{margin:22px 0 10px;font-size:16px;color:var(--mute)}
+.cardsl{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:0 14px;margin:4px 0 6px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-weight:600}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line)}.mrow input{width:22px;height:22px;flex:none}
+.covb{margin:18px 0 6px;padding:2px 14px 6px;border-radius:14px;background:var(--soft)}.covb .sh{margin-top:8px}.covb .mrow:last-child{border-bottom:0}
+.bud select{width:auto;max-width:60%;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 8px;font-size:16px}
+.cards{display:grid;gap:8px;margin-top:10px}.crow{display:flex;gap:14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.crow input{width:24px;height:24px;flex:none}.crow span{display:grid;gap:2px}.crow small{color:var(--mute);font-size:13px}.crow.sent b{text-decoration:line-through;color:var(--mute)}
 .note{margin:8px 0 12px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px}
 </style>
 <main class="wrap"><p class="note" id="msg" hidden></p><p class="note" id="ro" hidden>You can see this list but not change it.</p><div id="app"></div></main>
@@ -117,14 +124,14 @@ const fdb={collection:path=>{const c=collection(fs,'lists/'+curList+'/'+path);re
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const ST=['Idea','Chosen','Ordered','Arrived','Wrapped','Given'];
-const SC={Idea:'#8a8386',Chosen:'#c58a00',Ordered:'#2f6fd6',Arrived:'#7a4cc2',Wrapped:'var(--holly)',Given:'var(--ink)'};
+const SC={Idea:'#8a8386',Chosen:'#c58a00',Ordered:'#2f6fd6',Arrived:'#7a4cc2',Wrapped:'var(--holly)',Given:'var(--ink)',Covered:'var(--holly)'};
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const money=n=>{n=+n||0;return '£'+n.toLocaleString('en-GB',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})};
 const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
 const NOWY=today().getFullYear();
 let db=null,uid=null,canWrite=true,pending=false,ready=false;
-const S={people:{},gifts:{},budgets:{},priv:{}},got={},V={view:'home',pid:null,year:NOWY,restOpen:false};
+const S={people:{},gifts:{},budgets:{},priv:{},households:{},cards:{}},got={},V={view:'home',pid:null,year:NOWY,restOpen:false};
 const byName=(a,b)=>(S.people[a].name||'').localeCompare(S.people[b].name||'');
 const occName=o=>!o?'Idea bank':o.startsWith('xmas-')?'Christmas '+o.slice(5):o.startsWith('bday-')?'Birthday '+o.slice(5):o;
 const occSort=o=>(+o.slice(5)||0)*10+(o.startsWith('xmas')?5:1);
@@ -150,11 +157,28 @@ function onList(occ){
   for(const g of gifts())if(g.occ===occ&&S.people[g.pid])s.add(g.pid);
   return[...s].sort(byName)
 }
+/* Households: a person has an optional hh (household id). A household is also a gift recipient, keyed 'hh:'+id,
+   so household gifts and budgets reuse the gift/budget code. covered[occ] lists members the household gift covers. */
+const HH='hh:',isHH=r=>String(r||'').startsWith(HH),hidOf=r=>String(r).slice(3);
+const hhOf=pid=>{const p=S.people[pid];return p&&p.hh&&S.households[p.hh]?p.hh:null};
+const hhName=hid=>(S.households[hid]||{}).name||'Household';
+const rName=r=>isHH(r)?hhName(hidOf(r)):((S.people[r]||{}).name||'');
+const members=hid=>Object.keys(S.people).filter(id=>S.people[id].hh===hid).sort(byName);
+const coveredList=(hid,occ)=>((S.households[hid]||{}).covered||{})[occ]||[];
+const isCovered=(pid,occ)=>{const h=hhOf(pid);return !!h&&coveredList(h,occ).includes(pid)};
+const pStage=(pid,occ)=>isCovered(pid,occ)?{t:'Household gift',s:'Covered',done:true}:stage(gFor(pid,occ));
+function hhOnList(occ){
+  const s=new Set();
+  for(const b of Object.values(S.budgets))if(b&&b.occ===occ&&isHH(b.pid)&&S.households[hidOf(b.pid)])s.add(hidOf(b.pid));
+  for(const g of gifts())if(g.occ===occ&&isHH(g.pid)&&S.households[hidOf(g.pid)])s.add(hidOf(g.pid));
+  return[...s]
+}
 const pill=(s,t)=>`<span class="st" style="--c:${s?SC[s]:'transparent'}">${esc(t)}</span>`;
 
 function heroHome(){
   const occ='xmas-'+V.year,pids=onList(occ);let bud=0,sp=0,done=0;
-  for(const pid of pids){const l=gFor(pid,occ);bud+=budget(occ,pid)||0;sp+=spent(l);if(stage(l).done)done++}
+  for(const r of[...pids,...hhOnList(occ).map(h=>HH+h)]){bud+=budget(occ,r)||0;sp+=spent(gFor(r,occ))}
+  for(const pid of pids)if(pStage(pid,occ).done)done++;
   const xd=Math.round((new Date(V.year,11,25)-today())/864e5);
   const w=xd>1?xd+' days to go':xd===1?'Tomorrow':xd===0?'Today!':'All done';
   const pct=bud?Math.min(100,sp/bud*100):0,over=bud&&sp>bud;
@@ -171,7 +195,7 @@ function bdays(){
     return `<button class="bd" data-act="open" data-pid="${esc(id)}"><span class="cal"><b>${n.dt.getDate()}</b>${MON[n.dt.getMonth()]}</span><span class="who"><b>${esc(p.name)}</b><small>${DOW[n.dt.getDay()]} · ${when(n)}${n.age!=null?' · turns '+n.age:''}</small></span>${pill(st.s,st.t)}</button>`}).join('')}</div>`
 }
 function tagCard(pid,occ){
-  const p=S.people[pid],l=gFor(pid,occ),b=budget(occ,pid),sp=spent(l),st=stage(l),pct=b?Math.min(100,sp/b*100):0;
+  const p=S.people[pid],l=gFor(pid,occ),b=budget(occ,pid),sp=spent(l),st=pStage(pid,occ),pct=b?Math.min(100,sp/b*100):0;
   return `<button class="tag" data-act="open" data-pid="${esc(pid)}"><span class="who"><b>${esc(p.name)}</b><small>${b!=null?money(sp)+' of '+money(b):sp?money(sp)+' · no budget':'No budget set'}</small>${b?`<span class="mini${sp>b?' over':''}"><i style="width:${pct}%"></i></span>`:''}</span>${pill(st.s,st.t)}</button>`
 }
 function listHome(){
@@ -179,7 +203,15 @@ function listHome(){
   let h=`<div class="sh"><h2>The list</h2>${canWrite?'<button class="lnk" data-act="newp">+ Add person</button>':''}</div>`;
   if(!pids.length){const prev=onList('xmas-'+(V.year-1));
     h+=`<div class="empty"><p>No one on the ${V.year} list yet.</p>${prev.length&&canWrite?`<button class="btn pri" data-act="copy">Copy ${prev.length} ${prev.length>1?'people':'person'} from ${V.year-1}</button>`:''}</div>`}
-  h+=`<div class="list">${pids.map(pid=>tagCard(pid,occ)).join('')}</div>`;
+  const groups={},loose=[];
+  for(const pid of pids){const hid=hhOf(pid);if(hid)(groups[hid]=groups[hid]||[]).push(pid);else loose.push(pid)}
+  for(const hid of hhOnList(occ))groups[hid]=groups[hid]||[];
+  const hk=Object.keys(groups).sort((a,b)=>hhName(a).localeCompare(hhName(b)));
+  if(pids.length){const cr=cardRows(),sent=cr.filter(r=>cardSent(r.key)).length;
+    h+=`<button class="cardsl" data-act="cards"><span>Cards for ${V.year}</span><span class="sm">${sent} of ${cr.length} sent ›</span></button>`}
+  h+=hk.map(hid=>{const hl=gFor(HH+hid,occ),st=stage(hl);
+    return `<div class="grp"><button class="hhh" data-act="openh" data-hid="${esc(hid)}"><span class="who"><b>${esc(hhName(hid))}</b><small>Household${hl.length?' gift · '+money(spent(hl)):''}</small></span>${hl.length?pill(st.s,st.t):'<span class="sm">›</span>'}</button><div class="list">${groups[hid].map(pid=>tagCard(pid,occ)).join('')}</div></div>`}).join('');
+  if(loose.length)h+=`${hk.length?'<h3 class="grh">Not in a household</h3>':''}<div class="list">${loose.map(pid=>tagCard(pid,occ)).join('')}</div>`;
   const rest=Object.keys(S.people).filter(id=>!pids.includes(id)).sort(byName);
   if(rest.length)h+=`<details class="rest"${V.restOpen?' open':''}><summary>Everyone else (${rest.length})</summary>${rest.map(id=>`<div class="row"><button class="lnk name" data-act="open" data-pid="${esc(id)}">${esc(S.people[id].name)}</button>${canWrite?`<button class="lnk" data-act="addto" data-pid="${esc(id)}">Add to ${V.year}</button>`:''}</div>`).join('')}</details>`;
   return h+`<div class="sh" style="margin-top:36px"><button class="lnk" data-act="csv">Download CSV</button><button class="lnk" data-act="imp">Import file</button><button class="lnk" data-act="out" style="color:var(--mute)">Sign out</button></div>`
@@ -187,7 +219,7 @@ function listHome(){
 function heroPerson(){
   const p=S.people[V.pid],n=nextBday(p);
   return `<div class="hin"><div class="yr"><button class="yb" data-act="home">‹ The list</button>${canWrite?'<button class="yb" data-act="editp">Edit</button>':''}</div>
-  <h1>${esc(p.name)}</h1><p class="hs">${n?`Birthday ${n.dt.getDate()} ${MON[n.dt.getMonth()]} · ${when(n)}${n.age!=null?' · turns '+n.age:''}`:'No birthday saved'}</p>${p.notes?`<p class="nt">${esc(p.notes)}</p>`:''}</div>`
+  <h1>${esc(p.name)}</h1>${hhOf(V.pid)?`<button class="ln" data-act="openh" data-hid="${esc(p.hh)}">${esc(hhName(p.hh))} ›</button>`:''}<p class="hs">${n?`Birthday ${n.dt.getDate()} ${MON[n.dt.getMonth()]} · ${when(n)}${n.age!=null?' · turns '+n.age:''}`:'No birthday saved'}</p>${p.notes?`<p class="nt">${esc(p.notes)}</p>`:''}</div>`
 }
 function giftRow(g){
   const link=/^https:\/\//i.test(g.link||'')?`<a href="${esc(g.link)}" target="_blank" rel="noopener">Link</a>`:'';
@@ -205,11 +237,42 @@ function section(pid,occ,cur,past){
 }
 function bodyPerson(){
   const pid=V.pid,n=nextBday(S.people[pid]),occs=['xmas-'+V.year];if(n)occs.push('bday-'+n.y);
-  let h=occs.map(o=>section(pid,o,true)).join('')+section(pid,'',false);
+  let h=(isCovered(pid,occs[0])?`<p class="note">Covered by the <b>${esc(hhName(hhOf(pid)))}</b> household gift for Christmas ${V.year}.</p>`:'')+occs.map(o=>section(pid,o,true)).join('')+section(pid,'',false);
   const hist=[...new Set(gifts().filter(g=>g.pid===pid&&g.occ&&!occs.includes(g.occ)).map(g=>g.occ))].sort((a,b)=>occSort(b)-occSort(a));
   if(hist.length)h+=`<h2 class="hh">Given before</h2>`+hist.map(o=>section(pid,o,false,true)).join('');
   return h
 }
+function heroHH(){
+  const hid=hidOf(V.pid),n=members(hid).length;
+  return `<div class="hin"><div class="yr"><button class="yb" data-act="home">‹ The list</button>${canWrite?'<button class="yb" data-act="edith">Edit</button>':''}</div>
+  <h1>${esc(hhName(hid))}</h1><p class="hs">Household · ${n} ${n===1?'person':'people'}</p></div>`
+}
+function bodyHH(){
+  const hid=hidOf(V.pid),hp=V.pid,occ='xmas-'+V.year,ms=members(hid),cov=coveredList(hid,occ);
+  let h=section(hp,occ,true);
+  if(ms.length)h+=`<div class="covb"><div class="sh"><h3>Covered by the household gift</h3>${canWrite?`<button class="lnk" data-act="covall">${cov.length===ms.length?'None':'Everyone'}</button>`:''}</div>
+    <p class="hint" style="margin-top:0">Ticked people count as sorted for Christmas ${V.year}. Leave someone unticked if they're also getting their own present.</p>
+    ${ms.map(pid=>`<label class="mrow"><span>${esc(S.people[pid].name)}</span><input type="checkbox" data-cov="${esc(pid)}"${cov.includes(pid)?' checked':''}${canWrite?'':' disabled'}></label>`).join('')}</div>`;
+  const others=Object.keys(S.people).filter(id=>S.people[id].hh!==hid).sort(byName);
+  h+=`<div class="sh"><h3>Who lives here</h3></div>${ms.map(pid=>`<div class="mrow"><button class="lnk name" data-act="open" data-pid="${esc(pid)}">${esc(S.people[pid].name)}</button>${canWrite?`<button class="lnk" data-act="unhh" data-pid="${esc(pid)}" style="color:var(--mute)">Remove</button>`:''}</div>`).join('')||'<p class="none">No one yet.</p>'}
+  ${canWrite&&others.length?`<label class="bud" style="margin-top:8px">Add someone <select data-addhh aria-label="Add someone to this household"><option value="">Choose…</option>${others.map(id=>`<option value="${esc(id)}">${esc(S.people[id].name)}${hhOf(id)?' (moves from '+esc(hhName(hhOf(id)))+')':''}</option>`).join('')}</select></label>`:''}`;
+  h+=section(hp,'',false);
+  const hist=[...new Set(gifts().filter(g=>g.pid===hp&&g.occ&&g.occ!==occ).map(g=>g.occ))].sort((a,b)=>occSort(b)-occSort(a));
+  if(hist.length)h+=`<h2 class="hh">Given before</h2>`+hist.map(o=>section(hp,o,false,true)).join('');
+  return h
+}
+/* Card list: one row per household with anyone on this year's list (or a household gift), plus people on the list outside a household. */
+function cardRows(){
+  const occ='xmas-'+V.year,pids=onList(occ),hs=new Set(hhOnList(occ)),rows=[];
+  for(const pid of pids){const hid=hhOf(pid);if(hid)hs.add(hid);else rows.push({key:pid,label:S.people[pid].name,who:''})}
+  for(const hid of hs)rows.push({key:HH+hid,label:hhName(hid),who:members(hid).map(id=>S.people[id].name).join(', ')});
+  return rows.sort((a,b)=>a.label.localeCompare(b.label))
+}
+const cardSent=key=>!!(((S.cards[String(V.year)]||{}).sent||{})[key]);
+function heroCards(){const r=cardRows(),n=r.filter(x=>cardSent(x.key)).length;
+  return `<div class="hin"><div class="yr"><button class="yb" data-act="home">‹ The list</button></div><h1>Cards ${V.year}</h1><p class="hs">${n} of ${r.length} sent</p></div>`}
+function bodyCards(){const r=cardRows();
+  return r.length?`<div class="cards">${r.map(x=>`<label class="crow${cardSent(x.key)?' sent':''}"><input type="checkbox" data-card="${esc(x.key)}"${cardSent(x.key)?' checked':''}${canWrite?'':' disabled'}><span><b>${esc(x.label)}</b>${x.who?`<small>${esc(x.who)}</small>`:''}</span></label>`).join('')}</div>`:'<p class="none">No one on the list yet.</p>'}
 function note(m){$('#msg').textContent=m;$('#msg').hidden=!m}
 const busy=()=>{const a=document.activeElement;return !!(a&&a.closest&&a.closest('#app')&&a.matches('input,textarea,select'))};
 function render(){
@@ -218,10 +281,11 @@ function render(){
   if(!curList){showWelcome();return}
   if(!ready)return;
   if(V.view==='person'&&!S.people[V.pid])V.view='home';
-  const home=V.view==='home';
-  $('#hero').innerHTML=home?heroHome():heroPerson();
-  $('#app').innerHTML=home?inviteBanner()+bdays()+listHome():bodyPerson();
-  $('#fab').hidden=!canWrite;$('#fab').textContent=home?'+ Person':'+ Gift';
+  if(V.view==='hh'&&!S.households[hidOf(V.pid)])V.view='home';
+  const v=V.view,home=v==='home';
+  $('#hero').innerHTML=home?heroHome():v==='hh'?heroHH():v==='cards'?heroCards():heroPerson();
+  $('#app').innerHTML=home?inviteBanner()+bdays()+listHome():v==='hh'?bodyHH():v==='cards'?bodyCards():bodyPerson();
+  $('#fab').hidden=!canWrite||v==='cards';$('#fab').textContent=home?'+ Person':'+ Gift';
   $('#ro').hidden=canWrite;
 }
 
@@ -237,7 +301,7 @@ function advance(g){
   if(i===ST.length-1){giftSheet(g);return}
   w('g'+g.id,()=>{const cur=findG(g.id,g.priv);return giftRef(g.id,g.priv).update({status:ST[Math.max(0,ST.indexOf(cur?cur.status:g.status))+1]||'Given',updated:Date.now()})})
 }
-async function copyList(){const prev='xmas-'+(V.year-1),occ='xmas-'+V.year;for(const pid of onList(prev))await setBudget(occ,pid,budget(prev,pid))}
+async function copyList(){const prev='xmas-'+(V.year-1),occ='xmas-'+V.year;for(const r of[...onList(prev),...hhOnList(prev).map(h=>HH+h)])await setBudget(occ,r,budget(prev,r))}
 function delGift(g){const{id,priv,...data}=g;w('g'+id,()=>giftRef(id,priv).delete());toast('Deleted “'+g.title+'”',()=>w('g'+id,()=>giftRef(id,priv).set(data)))}
 
 let tt;
@@ -268,7 +332,7 @@ function giftSheet(g,preset){
   <label for="gt">What</label><input id="gt" name="title" value="${esc(g.title)}"${isNew?' autofocus':''} autocomplete="off" placeholder="Lego Botanicals set">
   <label>Stage</label><div class="seg">${ST.map(s=>`<button type="button" data-st="${s}" aria-pressed="${s===st}" style="--c:${SC[s]}">${s}</button>`).join('')}</div>
   <div class="two"><div><label for="gp">Price</label><span class="cur">£<input id="gp" name="price" inputmode="decimal" value="${g.price??''}"></span></div><div><label for="gtag">Tag</label><input id="gtag" name="tag" value="${esc(g.tag)}" autocomplete="off"></div></div>
-  <div class="two"><div><label for="gpid">For</label><select id="gpid" name="pid">${Object.keys(S.people).sort(byName).map(id=>`<option value="${esc(id)}"${id===g.pid?' selected':''}>${esc(S.people[id].name)}</option>`).join('')}</select></div><div><label for="go">When</label><select id="go" name="occ">${occOptions(g.pid,g.occ||'')}</select></div></div>
+  <div class="two"><div><label for="gpid">For</label><select id="gpid" name="pid">${Object.keys(S.people).sort(byName).map(id=>`<option value="${esc(id)}"${id===g.pid?' selected':''}>${esc(S.people[id].name)}</option>`).join('')}${Object.keys(S.households).length?`<optgroup label="Households">${Object.keys(S.households).sort((a,b)=>hhName(a).localeCompare(hhName(b))).map(h=>`<option value="${esc(HH+h)}"${HH+h===g.pid?' selected':''}>${esc(hhName(h))}</option>`).join('')}</optgroup>`:''}</select></div><div><label for="go">When</label><select id="go" name="occ">${occOptions(g.pid,g.occ||'')}</select></div></div>
   <label for="gl">Link</label><input id="gl" name="link" inputmode="url" autocomplete="off" value="${esc(g.link)}" placeholder="https://">
   <label for="gn">Notes</label><textarea id="gn" name="notes" rows="2">${esc(g.notes)}</textarea>
   ${uid?`<label class="chk"><input type="checkbox" name="priv"${g.priv?' checked':''}> Only visible to me <small>(for gifts for each other)</small></label>`:''}
@@ -295,10 +359,13 @@ function personSheet(pid){
   openSheet(`<form id="pf" novalidate>${head(pid?'Edit person':'New person')}
   <label for="pn">Name</label><input id="pn" name="name" value="${esc(p.name)}"${pid?'':' autofocus'} autocomplete="off">
   <label>Birthday <small>(year optional, for ages)</small></label><div class="three"><select name="bd" aria-label="Day"><option value="">Day</option>${Array.from({length:31},(_,i)=>`<option${i+1===bd?' selected':''}>${i+1}</option>`).join('')}</select><select name="bm" aria-label="Month"><option value="">Month</option>${MON.map((m,i)=>`<option value="${i+1}"${i+1===bm?' selected':''}>${m}</option>`).join('')}</select><input name="by" inputmode="numeric" placeholder="Year" value="${p.byear||''}" aria-label="Birth year"></div>
+  <label for="phh">Household</label><select id="phh" name="hh"><option value="">None</option>${Object.keys(S.households).sort((a,b)=>hhName(a).localeCompare(hhName(b))).map(h=>`<option value="${esc(h)}"${h===p.hh?' selected':''}>${esc(hhName(h))}</option>`).join('')}<option value="__new">New household…</option></select>
+  <input id="phn" name="hhnew" placeholder="Household name, e.g. Tarny, Ben &amp; kids" autocomplete="off" hidden style="margin-top:8px">
   <label for="pnt">Notes</label><textarea id="pnt" name="notes" rows="3" placeholder="Sizes, likes, already has…">${esc(p.notes)}</textarea>
   ${pid?'':`<label class="chk"><input type="checkbox" name="add" checked> Add to the Christmas ${V.year} list</label>`}
   <div class="acts">${pid?'<button type="button" class="btn del" data-del>Delete</button>':''}<button class="btn pri">Save</button></div></form>`);
   const f=$('#pf'),E=f.elements,del=f.querySelector('[data-del]');
+  E.hh.onchange=()=>{E.hhnew.hidden=E.hh.value!=='__new';if(!E.hhnew.hidden)E.hhnew.focus()};
   if(del)del.onclick=()=>{
     if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again: delete with all gifts';return}
     closeSheet();V.view='home';
@@ -313,13 +380,32 @@ function personSheet(pid){
     const d=+E.bd.value,m=+E.bm.value;if(!!d!==!!m){toast('Pick both a day and a month');return}
     if(d&&new Date(2024,m-1,d).getMonth()!==m-1){toast("That date doesn't exist");return}
     const y=+E.by.value.trim();if(E.by.value.trim()&&!(y>1900&&y<=NOWY)){toast('Year looks wrong');return}
-    const data={name,bday:d?String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'):'',byear:y||null,notes:E.notes.value.trim()};
+    let hh=E.hh.value;if(hh==='__new'){const n=E.hhnew.value.trim();if(!n){E.hhnew.focus();return}const r=db.collection('households').doc();hh=r.id;w('h'+r.id,()=>r.set({name:n,covered:{},created:Date.now()}))}
+    const data={name,bday:d?String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'):'',byear:y||null,notes:E.notes.value.trim(),hh};
     closeSheet();
     if(pid)w('p'+pid,()=>db.collection('people').doc(pid).set({...p,...data}));
     else{const ref=db.collection('people').doc(),add=E.add&&E.add.checked;w('p'+ref.id,async()=>{await ref.set({...data,created:Date.now()});if(add)await setBudget('xmas-'+V.year,ref.id,null)})}
   }
 }
 
+function hhSheet(hid){
+  if(!canWrite)return;const H=S.households[hid];if(!H)return;
+  openSheet(`<form id="hf" novalidate>${head('Edit household')}<label for="hn">Name</label><input id="hn" name="name" value="${esc(H.name)}" autocomplete="off">
+  <div class="acts"><button type="button" class="btn del" data-del>Delete</button><button class="btn pri">Save</button></div></form>`);
+  const f=$('#hf'),del=f.querySelector('[data-del]');
+  f.onsubmit=e=>{e.preventDefault();const n=f.elements.name.value.trim();if(!n)return;closeSheet();if(n!==H.name)w('h'+hid,()=>db.collection('households').doc(hid).update({name:n}))};
+  del.onclick=()=>{
+    if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Tap again: delete household and its gifts';return}
+    closeSheet();V.view='home';const hp=HH+hid;
+    w('h'+hid,async()=>{
+      for(const pid of members(hid))await db.collection('people').doc(pid).update({hh:''});
+      for(const g of gifts().filter(g=>g.pid===hp))await giftRef(g.id,g.priv).delete();
+      for(const[k,b]of Object.entries(S.budgets))if(b&&b.pid===hp)await db.collection('budgets').doc(k).delete();
+      await db.collection('households').doc(hid).delete()});
+    render()
+  };
+}
+function setCovered(hid,occ,arr){const cur={...((S.households[hid]||{}).covered||{})};cur[occ]=arr;return w('h'+hid,()=>db.collection('households').doc(hid).update({covered:cur}))}
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,pid=b.dataset.pid;
   if(a==='yr'){V.year+=+b.dataset.d;render()}
@@ -338,6 +424,11 @@ document.addEventListener('click',e=>{
   else if(a==='imp'){const f=$('#impf');f.value='';f.click()}
   else if(a==='out')signOut(auth);
   else if(a==='lists')listSheet();
+  else if(a==='openh'){V.view='hh';V.pid=HH+b.dataset.hid;render();scrollTo(0,0)}
+  else if(a==='edith')hhSheet(hidOf(V.pid));
+  else if(a==='cards'){V.view='cards';render();scrollTo(0,0)}
+  else if(a==='unhh')w('p'+pid,()=>db.collection('people').doc(pid).update({hh:''}));
+  else if(a==='covall'){const hid=hidOf(V.pid),occ='xmas-'+V.year,ms=members(hid);setCovered(hid,occ,coveredList(hid,occ).length===ms.length?[]:ms)}
   else if(a==='join'){const id=b.dataset.l;want=id;w('L'+id,()=>updateDoc(listRef(id),{members:arrayUnion(uid),invites:arrayRemove(myEmail),['emails.'+uid]:myEmail}))}
   else if(a==='decline'){const id=b.dataset.l;w('L'+id,()=>updateDoc(listRef(id),{invites:arrayRemove(myEmail)}))}
 });
@@ -383,9 +474,9 @@ $('#impf').addEventListener('change',async e=>{
 });
 function exportCsv(){
   const c=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-  const rows=[['Person','Birthday','Birth year','Occasion','Item','Stage','Price','Link','Tag','Notes','Only me']];
-  for(const g of gifts()){const p=S.people[g.pid]||{};rows.push([p.name,p.bday,p.byear,occName(g.occ),g.title,g.status,g.price,g.link,g.tag,g.notes,g.priv?'yes':''])}
-  for(const[k,b]of Object.entries(S.budgets))if(b&&b.amount!=null)rows.push([(S.people[b.pid]||{}).name,'','',occName(b.occ),'(budget)','',b.amount,'','','',''])
+  const rows=[['Recipient','Birthday','Birth year','Occasion','Item','Stage','Price','Link','Tag','Notes','Only me']];
+  for(const g of gifts()){const p=S.people[g.pid]||{};rows.push([rName(g.pid),p.bday,p.byear,occName(g.occ),g.title,g.status,g.price,g.link,g.tag,g.notes,g.priv?'yes':''])}
+  for(const[k,b]of Object.entries(S.budgets))if(b&&b.amount!=null)rows.push([rName(b.pid),'','',occName(b.occ),'(budget)','',b.amount,'','','',''])
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(c).join(',')).join('\n')],{type:'text/csv'}));
   a.download=((lists[curList]||{}).name||'gift-list').replace(/[^\w-]+/g,'-')+'-'+new Date().toLocaleDateString('en-CA')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
@@ -393,6 +484,12 @@ document.addEventListener('change',e=>{
   const i=e.target.closest&&e.target.closest('[data-bud]');if(!i)return;
   const n=num(i.value);if(Number.isNaN(n)){toast('Budget must be a number');return}
   const occ=i.dataset.bud;if(n===budget(occ,V.pid)&&S.budgets[bKey(occ,V.pid)])return;setBudget(occ,V.pid,n)
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t||!t.dataset)return;
+  if(t.dataset.cov){const hid=hidOf(V.pid),occ='xmas-'+V.year,cur=coveredList(hid,occ).filter(x=>x!==t.dataset.cov);setCovered(hid,occ,t.checked?[...cur,t.dataset.cov]:cur)}
+  else if(t.dataset.card){const y=String(V.year),key=t.dataset.card,v=t.checked;w('c'+y,()=>setDoc(doc(fs,'lists',curList,'cards',y),{sent:{[key]:v}},{merge:true}))}
+  else if('addhh' in t.dataset&&t.value){const pid=t.value;t.blur();w('p'+pid,()=>db.collection('people').doc(pid).update({hh:hidOf(V.pid)}))}
 });
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},0));
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.rest'))V.restOpen=e.target.open},true);
@@ -411,7 +508,7 @@ function showSignIn(){
 }
 /* ---- lists: membership, invites, switching ---- */
 let want=null,lists={},invites={},myEmail='',gotL=false,gotI=false,topUnsubs=[],dataUnsubs=[],timer;
-const need=['people','gifts','budgets'];
+const need=['people','gifts','budgets','households','cards'];
 const listRef=id=>doc(fs,'lists',id);
 const getPref=()=>{try{return localStorage.getItem('giftlist.list')}catch(e){return null}};
 const setPref=id=>{try{localStorage.setItem('giftlist.list',id)}catch(e){}};
@@ -426,7 +523,7 @@ function openList(id){
     if(!ready&&need.every(k=>got[k])){ready=true;clearTimeout(timer);note('')}
     render()
   },e=>{clearTimeout(timer);if(!(e&&e.code==='permission-denied'))note("Couldn't load the list right now.")}));
-  sub('people','people');sub('gifts','gifts');sub('budgets','budgets');sub(privPath(),'priv');
+  sub('people','people');sub('gifts','gifts');sub('budgets','budgets');sub('households','households');sub('cards','cards');sub(privPath(),'priv');
 }
 function pickList(){
   if(!gotL||!gotI)return;

@@ -93,3 +93,13 @@ test('owner manages the list but cannot drop or hand over themselves', async () 
   await assertSucceeds(updateDoc(doc(alice(), L), { members: ['alice'] }));
   await assertSucceeds(deleteDoc(doc(alice(), L)));
 });
+
+test('households and card lists: members only', async () => {
+  await updateDoc(doc(bob(), L), joined);
+  await assertSucceeds(setDoc(doc(bob(), L, 'households', 'h1'), { name: 'Tarny, Ben & kids', covered: {} }));
+  await assertSucceeds(setDoc(doc(alice(), L, 'cards', '2026'), { sent: { 'hh:h1': true } }, { merge: true }));
+  await assertSucceeds(getDoc(doc(bob(), L, 'cards', '2026')));
+  await assertFails(getDoc(doc(carol(), L, 'households', 'h1')));
+  await assertFails(setDoc(doc(carol(), L, 'cards', '2026'), { sent: {} }));
+  await assertFails(setDoc(doc(alice(), L, 'secrets', 'x'), { a: 1 }));
+});

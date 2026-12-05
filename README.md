@@ -49,9 +49,11 @@ CI runs the same tests on every push and pull request.
 | Path | What |
 |---|---|
 | `lists/{list}` | name, `owner`, `members` (uids), `invites` (lower-case emails), `emails` (uid → email) |
-| `lists/{list}/people/{id}` | name, `bday` (`MM-DD`), `byear`, notes |
-| `lists/{list}/gifts/{id}` | `pid`, title, status, `occ` (`xmas-2026`, `bday-2027`, or `""` for the idea bank), price, link, tag, notes |
-| `lists/{list}/budgets/{occ}__{pid}` | `occ`, `pid`, amount |
+| `lists/{list}/people/{id}` | name, `bday` (`MM-DD`), `byear`, notes, `hh` (household id) |
+| `lists/{list}/gifts/{id}` | `pid` (person id, or `hh:{household}` for a household gift), title, status, `occ` (`xmas-2026`, `bday-2027`, or `""` for the idea bank), price, link, tag, notes |
+| `lists/{list}/budgets/{occ}__{pid}` | `occ`, `pid`, amount (`pid` may be `hh:{household}`) |
+| `lists/{list}/households/{id}` | name, `covered` (`{occ: [person ids covered by the household gift]}`) |
+| `lists/{list}/cards/{year}` | `sent` (`{household key or person id: true}`) |
 | `lists/{list}/users/{uid}/gifts/{id}` | that member's private gifts, same shape as `gifts` |
 
 There's a **Download everything (CSV)** button at the bottom of the home screen. Use it now and then as a backup.

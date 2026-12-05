@@ -63,7 +63,7 @@ service cloud.firestore {
 
       // The list's shared data: any member.
       match /{col}/{id} {
-        allow read, write: if col in ['people', 'gifts', 'budgets'] && isMember(l);
+        allow read, write: if col in ['people', 'gifts', 'budgets', 'households', 'cards'] && isMember(l);
       }
 
       // "Only visible to me" gifts: a member's own, invisible to everyone else on the list.
