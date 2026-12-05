@@ -630,14 +630,14 @@ function showSignIn(){
     try{await sendPasswordResetEmail(auth,em)}catch(e){}toast('If that account exists, a reset email is on its way.')};
 }
 /* ---- lists: membership, invites, switching ---- */
-let want=null,lists={},invites={},myEmail='',gotL=false,gotI=false,topUnsubs=[],dataUnsubs=[],timer;
+let want=null,pendL=new Set(),retryT=null,lists={},invites={},myEmail='',gotL=false,gotI=false,topUnsubs=[],dataUnsubs=[],timer;
 const need=['people','gifts','budgets','households','cards'];
 const listRef=id=>doc(fs,'lists',id);
 const getPref=()=>{try{return localStorage.getItem('giftlist.list')}catch(e){return null}};
 const setPref=id=>{try{localStorage.setItem('giftlist.list',id)}catch(e){}};
 const loadingHero='<div class="hin"><h1>Gift list</h1><p class="hs">Loading your list…</p></div>';
-function closeList(){dataUnsubs.forEach(f=>f());dataUnsubs=[];ready=false;clearTimeout(timer);curList=null;for(const k of Object.keys(S))S[k]={};for(const k of Object.keys(got))delete got[k]}
-function openList(id){
+function closeList(){clearTimeout(retryT);retryT=null;dataUnsubs.forEach(f=>f());dataUnsubs=[];ready=false;clearTimeout(timer);curList=null;for(const k of Object.keys(S))S[k]={};for(const k of Object.keys(got))delete got[k]}
+function openList(id,attempt=0){
   closeList();curList=id;V.view='home';setPref(id);
   $('#app').innerHTML='';$('#hero').innerHTML=loadingHero;
   timer=setTimeout(()=>{if(!ready)note("Can't reach your saved list yet. Check your connection.")},10000);
@@ -645,15 +645,23 @@ function openList(id){
     const o={};for(const d of s.docs)o[d.id]=d.data();S[key]=o;got[key]=true;
     if(!ready&&need.every(k=>got[k])){ready=true;clearTimeout(timer);note('')}
     render()
-  },e=>{clearTimeout(timer);if(!(e&&e.code==='permission-denied'))note("Couldn't load the list right now.")}));
+  },e=>{
+    /* Just after creating or joining a list the server can briefly refuse while it catches up: retry, don't give up silently. */
+    if(e&&e.code==='permission-denied'&&attempt<4&&curList===id&&lists[id]){
+      if(!retryT)retryT=setTimeout(()=>{retryT=null;if(curList===id)openList(id,attempt+1)},[700,1500,3000,6000][attempt]);return}
+    clearTimeout(timer);note(e&&e.code==='permission-denied'?"Couldn't open this list. You may have been removed from it.":"Couldn't load the list right now.")}));
   sub('people','people');sub('gifts','gifts');sub('budgets','budgets');sub('households','households');sub('cards','cards');sub(privPath(),'priv');
 }
+/* Only open a list once the server has confirmed the write that created or joined it; until then the security rules
+   would still refuse its contents. pendL holds lists whose latest change is only local so far. */
 function pickList(){
   if(!gotL||!gotI)return;
-  if(want&&lists[want]){const id=want;want=null;openList(id);return}
+  const ok=id=>!!lists[id]&&!pendL.has(id);
+  if(want&&ok(want)){const id=want;want=null;openList(id);return}
   if(curList&&lists[curList]){render();return}
-  const ids=Object.keys(lists).sort((a,b)=>(lists[a].created||0)-(lists[b].created||0)),pref=getPref();
-  if(ids.length){openList(lists[pref]?pref:ids[0]);return}
+  const ids=Object.keys(lists).filter(ok).sort((a,b)=>(lists[a].created||0)-(lists[b].created||0)),pref=getPref();
+  if(want&&lists[want]||!ids.length&&Object.keys(lists).length){closeList();$('#fab').hidden=true;$('#app').innerHTML='';$('#hero').innerHTML='<div class="hin"><h1>Gift list</h1><p class="hs">Setting up your list…</p></div>';return}
+  if(ids.length){openList(ok(pref)?pref:ids[0]);return}
   closeList();render();
 }
 const inviteBanner=()=>Object.entries(invites).filter(([id])=>!lists[id]).map(([id,l])=>{const by=l.emails&&l.emails[l.owner];
@@ -700,14 +708,14 @@ function listSheet(){
   };
 }
 onAuthStateChanged(auth,u=>{
-  topUnsubs.forEach(f=>f());topUnsubs=[];closeList();lists={};invites={};gotL=gotI=false;
+  topUnsubs.forEach(f=>f());topUnsubs=[];closeList();lists={};invites={};pendL=new Set();want=null;gotL=gotI=false;
   if(!u){db=null;uid=null;note('');showSignIn();return}
   db=fdb;uid=u.uid;myEmail=(u.email||'').toLowerCase();canWrite=true;
   $('#app').innerHTML='';$('#hero').innerHTML=loadingHero;
-  const lq=(field,val,set)=>topUnsubs.push(onSnapshot(query(collection(fs,'lists'),where(field,'array-contains',val)),s=>{
-    const o={};for(const d of s.docs)o[d.id]=d.data();set(o);pickList()},
+  const lq=(field,val,set)=>topUnsubs.push(onSnapshot(query(collection(fs,'lists'),where(field,'array-contains',val)),{includeMetadataChanges:true},s=>{
+    const o={},pend=new Set();for(const d of s.docs){o[d.id]=d.data();if(d.metadata&&d.metadata.hasPendingWrites)pend.add(d.id)}set(o,pend);pickList()},
     ()=>{set({});note("Couldn't load your lists right now.");pickList()}));
-  lq('members',uid,o=>{lists=o;gotL=true});
+  lq('members',uid,(o,p)=>{lists=o;pendL=p;gotL=true});
   if(myEmail)lq('invites',myEmail,o=>{invites=o;gotI=true});else gotI=true;
 });
 </script>
