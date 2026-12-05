@@ -74,6 +74,10 @@ label.bud{display:flex;justify-content:space-between;align-items:center;gap:10px
 .covb{margin:18px 0 6px;padding:2px 14px 6px;border-radius:14px;background:var(--soft)}.covb .sh{margin-top:8px}.covb .mrow:last-child{border-bottom:0}
 .bud select{width:auto;max-width:60%;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 8px;font-size:16px}
 .cards{display:grid;gap:8px;margin-top:10px}.crow{display:flex;gap:14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.crow input{width:24px;height:24px;flex:none}.crow span{display:grid;gap:2px}.crow small{color:var(--mute);font-size:13px}.crow.sent b{text-decoration:line-through;color:var(--mute)}
+.stb{margin:14px 0 4px}.sbar{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;background:var(--soft)}.sbar i{display:block;min-width:6px}
+.sleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:13px;color:var(--mute)}.sleg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.sleg i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.todo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}.todo b{font-weight:600;overflow-wrap:anywhere}
+.ub{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;white-space:nowrap}.ub.late{background:var(--redi);color:#fff}.ub.now{background:#c58a00;color:#fff}.ub.soon{background:var(--soft);color:var(--ink)}.ub.later{background:var(--soft);color:var(--mute)}
 .note{margin:8px 0 12px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px}
 </style>
 <main class="wrap"><p class="note" id="msg" hidden></p><p class="note" id="ro" hidden>You can see this list but not change it.</p><div id="app"></div></main>
@@ -188,6 +192,57 @@ function heroHome(){
   <div class="bar${over?' over':''}"><i style="width:${pct}%"></i></div>
   <p class="hs">${pids.length?`${done} of ${pids.length} sorted`:'Nobody on the list yet'}${over?` · ${money(sp-bud)} over`:bud?` · ${money(bud-sp)} left`:''}</p></div>`
 }
+/* ---- dashboard: state of the list and a prioritised to-do ----
+   Each open step gets a do-by date: the occasion minus a typical lead time for that step.
+   Items are sorted by that date, so the step with least slack comes first. */
+const LEAD={none:14,Idea:12,Chosen:10,Ordered:4,Arrived:1};
+const fmtD=d=>`${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
+function occasions(){
+  const t=today(),o=[],xmas=new Date(V.year,11,25);
+  if(xmas>=t)o.push({occ:'xmas-'+V.year,date:xmas,label:'Christmas',recips:[...onList('xmas-'+V.year),...hhOnList('xmas-'+V.year).map(h=>HH+h)]});
+  for(const id of Object.keys(S.people)){const n=nextBday(S.people[id]);if(n&&n.days<=45)o.push({occ:'bday-'+n.y,date:n.dt,label:'Birthday',recips:[id]})}
+  return o
+}
+function todoItems(){
+  const t=today(),items=[];
+  const add=(r,oc,step,what,gift)=>{const due=new Date(oc.date);due.setDate(due.getDate()-LEAD[step]);
+    items.push({r,oc,step,what,gift,due,late:due<t,days:Math.round((due-t)/864e5)})};
+  for(const oc of occasions())for(const r of oc.recips){
+    if(!isHH(r)&&isCovered(r,oc.occ))continue;
+    const l=gFor(r,oc.occ),real=l.filter(g=>g.status!=='Idea');
+    if(!real.length){if(isHH(r)&&!l.length)continue;add(r,oc,l.length?'Idea':'none',l.length?`Pick from ${l.length} idea${l.length>1?'s':''}`:isHH(r)?'Find a household gift':'Find a present');continue}
+    for(const g of real){if(g.status==='Chosen')add(r,oc,'Chosen','Order '+g.title,g);else if(g.status==='Ordered')add(r,oc,'Ordered','Waiting for '+g.title,g);else if(g.status==='Arrived')add(r,oc,'Arrived','Wrap '+g.title,g)}
+  }
+  return items.sort((a,b)=>a.due-b.due||(LEAD[b.step]-LEAD[a.step]))
+}
+const urg=i=>i.late?['Overdue','late']:i.days<=3?['Now','now']:i.days<=10?['Soon','soon']:['Later','later'];
+function todoRow(i){
+  const [u,c]=urg(i),hh=isHH(i.r),act=hh?`data-act="openh" data-hid="${esc(hidOf(i.r))}"`:`data-act="open" data-pid="${esc(i.r)}"`;
+  const when=i.step==='Ordered'?(i.late?'Should have arrived by '+fmtD(i.due):'Due by '+fmtD(i.due)):(i.late?'Was due '+fmtD(i.due):'Do by '+fmtD(i.due));
+  return `<button class="todo" ${act}><span class="who"><b>${esc(i.what)}</b><small>${esc(rName(i.r))} · ${i.oc.label} · ${when}</small></span><span class="ub ${c}">${u}</span></button>`
+}
+function stateBar(){
+  const occ='xmas-'+V.year,pids=onList(occ);if(!pids.length)return '';
+  const order=['Nothing yet','Idea','Chosen','Ordered','Arrived','Sorted'],cnt=Object.fromEntries(order.map(k=>[k,0]));
+  for(const pid of pids){const st=pStage(pid,occ);cnt[st.done?'Sorted':st.s===null||st.s===undefined?'Nothing yet':st.s]++}
+  const col={'Nothing yet':'var(--line)',Sorted:'var(--holly)'},lab={'Nothing yet':'nothing yet',Idea:'ideas only',Chosen:'chosen',Ordered:'ordered',Arrived:'arrived',Sorted:'sorted'};
+  const parts=order.filter(k=>cnt[k]);
+  return `<div class="stb"><div class="sbar">${parts.map(k=>`<i style="flex:${cnt[k]};background:${col[k]||SC[k]}" title="${k}"></i>`).join('')}</div>
+  <div class="sleg">${parts.map(k=>`<span><i style="background:${col[k]||SC[k]}"></i>${cnt[k]} ${lab[k]}</span>`).join('')}</div></div>`
+}
+function nextUp(){
+  if(V.year<NOWY)return '';const it=todoItems();if(!it.length)return '';
+  const late=it.filter(i=>i.late).length;
+  return `<div class="sh"><h2>Next up</h2><button class="lnk" data-act="todo">See all ${it.length} ›</button></div>${late?`<p class="hint" style="margin:-4px 0 8px">${late} overdue</p>`:''}<div class="list">${it.slice(0,5).map(todoRow).join('')}</div>`
+}
+function heroTodo(){const it=todoItems(),late=it.filter(i=>i.late).length,now=it.filter(i=>!i.late&&i.days<=3).length;
+  return `<div class="hin"><div class="yr"><button class="yb" data-act="home">‹ The list</button></div><h1>To do</h1><p class="hs">${it.length?`${it.length} open step${it.length>1?'s':''}${late?` · ${late} overdue`:''}${now?` · ${now} due in the next 3 days`:''}`:'Nothing outstanding'}</p></div>`}
+function bodyTodo(){
+  const it=todoItems();if(!it.length)return '<p class="none">Nothing to do for Christmas or birthdays in the next 45 days.</p>';
+  const groups=[['Overdue',i=>i.late],['Next 3 days',i=>!i.late&&i.days<=3],['Next 10 days',i=>!i.late&&i.days>3&&i.days<=10],['Later',i=>!i.late&&i.days>10]];
+  return groups.map(([n,f])=>{const g=it.filter(f);return g.length?`<h2>${n}</h2><div class="list">${g.map(todoRow).join('')}</div>`:''}).join('')+
+  `<p class="hint" style="margin-top:24px">Do-by dates count back from the day itself. Allow about 2 weeks to find a present, 12 days to choose between ideas, 10 days to order, 4 for delivery and 1 to wrap. Anything you post needs about a week more.</p>`
+}
 function bdays(){
   const l=Object.keys(S.people).map(id=>({id,p:S.people[id],n:nextBday(S.people[id])})).filter(x=>x.n&&x.n.days<=60).sort((a,b)=>a.n.days-b.n.days).slice(0,5);
   if(!l.length)return '';
@@ -283,9 +338,9 @@ function render(){
   if(V.view==='person'&&!S.people[V.pid])V.view='home';
   if(V.view==='hh'&&!S.households[hidOf(V.pid)])V.view='home';
   const v=V.view,home=v==='home';
-  $('#hero').innerHTML=home?heroHome():v==='hh'?heroHH():v==='cards'?heroCards():heroPerson();
-  $('#app').innerHTML=home?inviteBanner()+bdays()+listHome():v==='hh'?bodyHH():v==='cards'?bodyCards():bodyPerson();
-  $('#fab').hidden=!canWrite||v==='cards';$('#fab').textContent=home?'+ Person':'+ Gift';
+  $('#hero').innerHTML=home?heroHome():v==='hh'?heroHH():v==='cards'?heroCards():v==='todo'?heroTodo():heroPerson();
+  $('#app').innerHTML=home?inviteBanner()+stateBar()+nextUp()+bdays()+listHome():v==='hh'?bodyHH():v==='cards'?bodyCards():v==='todo'?bodyTodo():bodyPerson();
+  $('#fab').hidden=!canWrite||v==='cards'||v==='todo';$('#fab').textContent=home?'+ Person':'+ Gift';
   $('#ro').hidden=canWrite;
 }
 
@@ -427,6 +482,7 @@ document.addEventListener('click',e=>{
   else if(a==='openh'){V.view='hh';V.pid=HH+b.dataset.hid;render();scrollTo(0,0)}
   else if(a==='edith')hhSheet(hidOf(V.pid));
   else if(a==='cards'){V.view='cards';render();scrollTo(0,0)}
+  else if(a==='todo'){V.view='todo';render();scrollTo(0,0)}
   else if(a==='unhh')w('p'+pid,()=>db.collection('people').doc(pid).update({hh:''}));
   else if(a==='covall'){const hid=hidOf(V.pid),occ='xmas-'+V.year,ms=members(hid);setCovered(hid,occ,coveredList(hid,occ).length===ms.length?[]:ms)}
   else if(a==='join'){const id=b.dataset.l;want=id;w('L'+id,()=>updateDoc(listRef(id),{members:arrayUnion(uid),invites:arrayRemove(myEmail),['emails.'+uid]:myEmail}))}
