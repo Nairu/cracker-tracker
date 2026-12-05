@@ -15,7 +15,7 @@ Christmas and birthday gift tracker. Each person signs in and keeps one or more 
 
 **Deploy credentials** (Google Cloud console, console.cloud.google.com, same project):
 
-7. **IAM & Admin → Service accounts → Create service account** named `github-deploy`, with the role **Firebase Admin**.
+7. **IAM & Admin → Service accounts → Create service account** named `github-deploy`, with the roles **Firebase Admin** and **Service Usage Consumer**. The deploy fails without the second one.
 8. Open the account → **Keys → Add key → JSON**. A file downloads.
 
 **GitHub** (repo → Settings → Secrets and variables → Actions):
