@@ -21,16 +21,17 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--bg:#121011;--card:#1c1819;--ink:#f2ece7;--mute:#b3aaa6;--line:#3d3435;--soft:#241e1f;--red:#6a0f1f;--redi:#ff7183;--holly:#5fd0a5;--pri:#8c1428;--onpri:#fff;--amber:#ffc94d;--onamber:#000;--onredi:#000;--bw:1px}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#121011;--card:#1c1819;--ink:#f2ece7;--mute:#b3aaa6;--line:#3d3435;--soft:#241e1f;--red:#6a0f1f;--redi:#ff7183;--holly:#5fd0a5;--pri:#8c1428;--onpri:#fff;--amber:#ffc94d;--onamber:#000;--onredi:#000;--bw:1px}
 :root[data-theme=hc]{color-scheme:dark;--bg:#000;--card:#000;--ink:#fff;--mute:#fff;--line:#fff;--soft:#000;--red:#000;--redi:#ffd60a;--holly:#7cffb2;--pri:#ffd60a;--onpri:#000;--amber:#fff;--onamber:#000;--onredi:#000;--bw:2px}
-html{font-size:100%}
+html{font-size:100%;overflow-x:clip}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
-:focus-visible{outline:3px solid var(--redi);outline-offset:2px}
+:focus-visible{outline:3px solid var(--redi);outline-offset:2px}:root[data-theme=hc] :focus-visible{outline-width:4px}h1[tabindex='-1']:focus{outline:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<a class="skip" href="#app">Skip to content</a>
 <style>
 .hero{background:var(--red);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) max(4vw,16px) 22px;background-image:linear-gradient(90deg,transparent calc(100% - 70px),rgba(255,255,255,.13) calc(100% - 70px) calc(100% - 46px),transparent calc(100% - 46px))}
 .hero{container:hero/inline-size}
@@ -105,9 +106,14 @@ label.bud{display:flex;justify-content:space-between;align-items:center;gap:10px
 :root[data-theme=hc] .bar{background:#333;outline:1px solid #fff}
 ::placeholder{color:var(--mute);opacity:.8}
 .lnrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px}.lnrow .ln{margin:0}
+.skip{position:absolute;left:12px;top:12px;z-index:40;background:var(--pri);color:var(--onpri);padding:10px 16px;border-radius:10px;font-weight:700;transform:translateY(calc(-100% - 40px))}.skip:focus{transform:none}
+.kbhint{display:none;color:var(--mute);font-size:.875rem;margin:8px 0 0}@media (hover:hover) and (pointer:fine){.kbhint{display:block}}
+kbd{font:600 .875rem/1 Inter,system-ui,sans-serif;border:var(--bw) solid var(--line);border-bottom-width:3px;border-radius:6px;padding:3px 7px;background:var(--soft);white-space:nowrap}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;align-items:center;margin:12px 0}.keys dt{text-align:right}.keys dd{margin:0}
+.fres{margin-top:12px}.fres [aria-selected=true]{outline:3px solid var(--redi);outline-offset:1px}
 .note{margin:8px 0 12px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:0.9375rem}
 </style>
-<main class="wrap"><p class="note" id="msg" hidden></p><p class="note" id="ro" hidden>You can see this list but not change it.</p><div id="app"></div></main>
+<main class="wrap" id="main"><p class="note" id="msg" hidden></p><p class="note" id="ro" hidden>You can see this list but not change it.</p><div id="app"></div></main>
 
 <style>
 .ov{position:fixed;inset:0;z-index:20;background:rgba(10,5,6,.5);display:none;align-items:flex-end;justify-content:center}.ov.on{display:flex}
@@ -224,7 +230,7 @@ function heroHome(){
   const w=xd>1?xd+' days to go':xd===1?'Tomorrow':xd===0?'Today!':'All done';
   const pct=bud?Math.min(100,sp/bud*100):0,over=bud&&sp>bud;
   return `<div class="hin"><div class="yr"><button class="yb" data-act="yr" data-d="-1" aria-label="Previous year, Christmas ${V.year-1}">‹ ${V.year-1}</button><span>${w}</span><button class="yb" data-act="yr" data-d="1" aria-label="Next year, Christmas ${V.year+1}">${V.year+1} ›</button></div>
-  <div class="lnrow"><button class="ln" data-act="lists">${esc((lists[curList]||{}).name||'List')} ▾</button><button class="yb" data-act="disp" aria-label="Display settings: text size and colours">Aa</button></div>
+  <div class="lnrow"><button class="ln" data-act="lists">${esc((lists[curList]||{}).name||'List')} ▾</button><span style="display:flex;gap:8px"><button class="yb" data-act="find" aria-keyshortcuts="/" aria-label="Find a person or household">Find</button><button class="yb" data-act="disp" aria-keyshortcuts="d" aria-label="Display settings: text size and colours">Aa</button></span></div>
   <h1>Christmas ${V.year}</h1><div class="tot"><b>${money(sp)}</b><span>${bud?'of '+money(bud)+' budget':'spent'}</span></div>
   <div class="bar${over?' over':''}" aria-hidden="true"><i style="width:${pct}%"></i></div>
   <p class="hs">${pids.length?`${done} of ${pids.length} sorted`:'Nobody on the list yet'}${over?` · ${money(sp-bud)} over`:bud?` · ${money(bud-sp)} left`:''}</p></div>`
@@ -271,7 +277,7 @@ function stateBar(){
 function nextUp(){
   if(V.year<NOWY)return '';const it=todoItems();if(!it.length)return '';
   const late=it.filter(i=>i.late).length;
-  return `<div class="sh"><h2>Next up</h2><button class="lnk" data-act="todo">See all ${it.length} ›</button></div>${late?`<p class="hint" style="margin:-4px 0 8px">${late} overdue</p>`:''}<div class="list">${it.slice(0,5).map(todoRow).join('')}</div>`
+  return `<div class="sh"><h2>Next up</h2><button class="lnk" data-act="todo" aria-keyshortcuts="t">See all ${it.length} ›</button></div>${late?`<p class="hint" style="margin:-4px 0 8px">${late} overdue</p>`:''}<div class="list">${it.slice(0,5).map(todoRow).join('')}</div>`
 }
 function heroTodo(){const it=todoItems(),late=it.filter(i=>i.late).length,now=it.filter(i=>!i.late&&i.days<=3).length;
   return `<div class="hin"><div class="yr"><button class="yb" data-act="home">‹ The list</button></div><h1>To do</h1><p class="hs">${it.length?`${it.length} open step${it.length>1?'s':''}${late?` · ${late} overdue`:''}${now?` · ${now} due in the next 3 days`:''}`:'Nothing outstanding'}</p></div>`}
@@ -307,7 +313,7 @@ function listHome(){
   if(loose.length)h+=`${hk.length?'<h3 class="grh">Not in a household</h3>':''}<div class="list">${loose.map(pid=>tagCard(pid,occ)).join('')}</div>`;
   const rest=Object.keys(S.people).filter(id=>!pids.includes(id)).sort(byName);
   if(rest.length)h+=`<details class="rest"${V.restOpen?' open':''}><summary>Everyone else (${rest.length})</summary>${rest.map(id=>`<div class="row"><button class="lnk name" data-act="open" data-pid="${esc(id)}">${esc(S.people[id].name)}</button>${canWrite?`<button class="lnk" data-act="addto" data-pid="${esc(id)}">Add to ${V.year}</button>`:''}</div>`).join('')}</details>`;
-  return h+`<div class="sh" style="margin-top:36px"><button class="lnk" data-act="csv">Download CSV</button><button class="lnk" data-act="imp">Import file</button><button class="lnk" data-act="disp">Display</button><button class="lnk" data-act="out" style="color:var(--mute)">Sign out</button></div>`
+  return h+`<div class="sh" style="margin-top:36px"><button class="lnk" data-act="keys">Keyboard shortcuts</button><button class="lnk" data-act="csv">Download CSV</button><button class="lnk" data-act="imp">Import file</button><button class="lnk" data-act="disp">Display</button><button class="lnk" data-act="out" style="color:var(--mute)">Sign out</button></div>${kbOn()?'<p class="kbhint">Press <kbd>?</kbd> for keyboard shortcuts.</p>':''}`
 }
 function heroPerson(){
   const p=S.people[V.pid],n=nextBday(p);
@@ -380,7 +386,7 @@ function render(){
   const v=V.view,home=v==='home',fk=focusKey(document.activeElement);
   $('#hero').innerHTML=home?heroHome():v==='hh'?heroHH():v==='cards'?heroCards():v==='todo'?heroTodo():heroPerson();
   document.body.dataset.view=v;
-  $('#app').innerHTML=home?inviteBanner()+`<div class="cols"><div class="colA">${stateBar()+nextUp()+bdays()}</div><div class="colB">${listHome()}</div></div>`:v==='hh'?bodyHH():v==='cards'?bodyCards():v==='todo'?bodyTodo():bodyPerson();
+  $('#app').innerHTML=home?inviteBanner()+`<div class="cols"><section class="colA" aria-label="Dashboard">${stateBar()+nextUp()+bdays()}</section><section class="colB" aria-label="The list">${listHome()}</section></div>`:v==='hh'?bodyHH():v==='cards'?bodyCards():v==='todo'?bodyTodo():bodyPerson();
   $('#fab').hidden=!canWrite||v==='cards'||v==='todo';$('#fab').textContent=home?'+ Person':'+ Gift';
   $('#ro').hidden=canWrite;
   if(fk&&!ov.classList.contains('on')){const el=findKey(fk);if(el&&el!==document.activeElement)el.focus({preventScroll:true})}
@@ -419,7 +425,7 @@ function closeSheet(){
   if(pending)render();
   if(was){const k=opener&&focusKey(opener),el=(opener&&opener.isConnected&&opener)||(k&&findKey(k));if(el)el.focus({preventScroll:true});opener=null}}
 ov.addEventListener('click',e=>{if(e.target===ov)closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('on'))closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ov.classList.contains('on')){e.preventDefault();closeSheet()}});
 const head=t=>`<div class="shd"><h2 id="shT" tabindex="-1">${t}</h2><button type="button" class="x" data-x aria-label="Close">×</button></div>`;
 const num=v=>{v=String(v||'').trim().replace(/[£,\s]/g,'');if(v==='')return null;const n=+v;return isFinite(n)&&n>=0?n:NaN};
 
@@ -499,12 +505,66 @@ const getDisp=()=>{try{return JSON.parse(localStorage.getItem('giftlist.display'
 function applyDisp(a){const r=document.documentElement;if(a.theme)r.dataset.theme=a.theme;else delete r.dataset.theme;r.style.fontSize=((a.ts||1)*100)+'%';if((a.ts||1)>=1.25)r.dataset.big='1';else delete r.dataset.big;
   try{localStorage.setItem('giftlist.display',JSON.stringify(a))}catch(e){}
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.querySelector('.hero')).backgroundColor}
+/* ---- Keyboard: single-key shortcuts (WCAG 2.1.4: ignored while typing, and can be switched off), a finder, j/k between cards ---- */
+const kbOn=()=>getDisp().kb!==false;
+function goView(view,pid){
+  if(pid!==undefined)V.pid=pid;V.view=view;render();scrollTo(0,0);
+  setTimeout(()=>{const h=$('#hero h1');if(h&&!ov.classList.contains('on')){h.tabIndex=-1;h.focus({preventScroll:true})}},0);
+}
+const KEYS=[['/','Find a person or household'],['h','Back to the list'],['t','To do'],['c','Cards'],['n','New person (on the list) or new gift (on a person)'],
+  ['e','Edit this person or household'],['j','Next card'],['k','Previous card'],['[',"Previous year"],[']','Next year'],['d','Text size and colours'],['Esc','Close, or back to the list'],['?','This help']];
+function keysSheet(){
+  openSheet(`${head('Keyboard shortcuts')}<p class="hint" style="margin-top:0">Single keys, ignored while you're typing in a box. Enter or Space opens whatever is highlighted.</p>
+  <dl class="keys">${KEYS.map(([k,d])=>`<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(d)}</dd>`).join('')}</dl>
+  <p class="hint">${kbOn()?'If they get in the way of a screen reader, turn them off under Text size and colours.':'Shortcuts are switched off. Turn them on under Text size and colours.'}</p>`);
+}
+function findSheet(){
+  if(!curList)return;
+  openSheet(`${head('Find someone')}<label for="fq">Name of a person or household</label>
+  <input id="fq" autocomplete="off" autofocus role="combobox" aria-autocomplete="list" aria-controls="fres" aria-expanded="true">
+  <div id="fres" class="list fres" role="listbox" aria-label="Matches"></div><p class="hint">Up and down arrows to choose, Enter to open.</p>`);
+  const q=$('#fq'),res=$('#fres');let sel=0,items=[];
+  const go=x=>{if(!x)return;closeSheet();goView(x.k==='h'?'hh':'person',x.k==='h'?HH+x.id:x.id)};
+  const draw=()=>{const t=q.value.trim().toLowerCase();
+    items=[...Object.keys(S.people).map(id=>({k:'p',id,n:S.people[id].name||''})),...Object.keys(S.households).map(id=>({k:'h',id,n:hhName(id)}))]
+      .filter(x=>!t||x.n.toLowerCase().includes(t)).sort((a,b)=>(t&&b.n.toLowerCase().startsWith(t))-(t&&a.n.toLowerCase().startsWith(t))||a.n.localeCompare(b.n)).slice(0,8);
+    sel=Math.min(sel,Math.max(0,items.length-1));
+    res.innerHTML=items.length?items.map((x,i)=>{const h=x.k==='p'&&hhOf(x.id);return `<div class="tag" role="option" id="fo${i}" data-i="${i}" aria-selected="${i===sel}"><span class="who"><b>${esc(x.n)}</b><small>${x.k==='h'?'Household':h?esc(hhName(h)):''}</small></span></div>`}).join(''):'<p class="none">No one matches.</p>';
+    if(items.length)q.setAttribute('aria-activedescendant','fo'+sel);else q.removeAttribute('aria-activedescendant')};
+  q.oninput=()=>{sel=0;draw()};
+  q.onkeydown=e=>{if(e.key==='ArrowDown'){sel=Math.min(sel+1,items.length-1);draw();e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);draw();e.preventDefault()}else if(e.key==='Enter'){e.preventDefault();go(items[sel])}};
+  res.onclick=e=>{const b=e.target.closest('[data-i]');if(b)go(items[+b.dataset.i])};
+  draw();
+}
+const ITEMS='.todo,.tag,.bd,.hhh,.cardsl,.gift .gt,.crow input,.mrow .name';
+function moveItem(d){
+  const els=[...$('#app').querySelectorAll(ITEMS)].filter(el=>el.getClientRects().length);if(!els.length)return;
+  const a=document.activeElement;let i=els.findIndex(el=>el===a);
+  i=i<0?(d>0?0:els.length-1):Math.max(0,Math.min(els.length-1,i+d));els[i].focus();els[i].scrollIntoView({block:'nearest'});
+}
+document.addEventListener('keydown',e=>{
+  if(!kbOn()||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return;
+  const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
+  if(ov.classList.contains('on')||!uid)return;
+  const k=e.key,v=V.view,inList=!!(curList&&ready);let ok=true;
+  if(k==='?')keysSheet();else if(k==='d')displaySheet();
+  else if(!inList)ok=false;
+  else if(k==='/'||k==='f')findSheet();
+  else if(k==='h')goView('home');else if(k==='t')goView('todo');else if(k==='c')goView('cards');
+  else if(k==='n'){if(!canWrite)ok=false;else if(v==='home')personSheet(null);else if(v==='person'||v==='hh')giftSheet(null,{occ:'xmas-'+V.year});else ok=false}
+  else if(k==='e'){if(v==='person')personSheet(V.pid);else if(v==='hh')hhSheet(hidOf(V.pid));else ok=false}
+  else if(k==='j')moveItem(1);else if(k==='k')moveItem(-1);
+  else if(k==='['&&v==='home'){V.year--;render()}else if(k===']'&&v==='home'){V.year++;render()}
+  else if(k==='Escape'&&v!=='home')goView('home');
+  else ok=false;
+  if(ok)e.preventDefault();
+});
 function displaySheet(){
   const a=getDisp(),seg=(list,key,cur)=>`<div class="seg" role="group">${list.map(([v,l])=>`<button type="button" data-${key}="${v}" aria-pressed="${String(cur)===String(v)}">${l}</button>`).join('')}</div>`;
-  openSheet(`${head('Text size and colours')}<label>Text size</label>${seg(TS,'ts',a.ts||1)}<label>Colours</label>${seg(TH,'th',a.theme||'')}
+  openSheet(`${head('Text size and colours')}<label>Text size</label>${seg(TS,'ts',a.ts||1)}<label>Colours</label>${seg(TH,'th',a.theme||'')}<label>Keyboard shortcuts</label>${seg([['1','On'],['0','Off']],'kb',a.kb===false?'0':'1')}
   <p class="hint">Saved on this device only, so it won't change anyone else's view. Pinch to zoom also works everywhere.</p>`);
-  sh.onclick=e=>{const b=e.target.closest('[data-ts],[data-th]');if(!b)return;const d=getDisp();
-    if(b.dataset.ts!==undefined)d.ts=+b.dataset.ts;else d.theme=b.dataset.th;applyDisp(d);
+  sh.onclick=e=>{const b=e.target.closest('[data-ts],[data-th],[data-kb]');if(!b)return;const d=getDisp();
+    if(b.dataset.ts!==undefined)d.ts=+b.dataset.ts;else if(b.dataset.kb!==undefined)d.kb=b.dataset.kb==='1';else d.theme=b.dataset.th;applyDisp(d);if(b.dataset.kb!==undefined)pending=true;
     b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
 }
 function hhSheet(hid){
@@ -529,8 +589,10 @@ function setCovered(hid,occ,arr){const cur={...((S.households[hid]||{}).covered|
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,pid=b.dataset.pid;
   if(a==='yr'){V.year+=+b.dataset.d;render()}
-  else if(a==='open'){V.view='person';V.pid=pid;render();scrollTo(0,0)}
-  else if(a==='home'){V.view='home';render()}
+  else if(a==='open')goView('person',pid);
+  else if(a==='home')goView('home');
+  else if(a==='find')findSheet();
+  else if(a==='keys')keysSheet();
   else if(a==='newp')personSheet(null);
   else if(a==='editp')personSheet(V.pid);
   else if(a==='newg')giftSheet(null,{occ:b.dataset.occ});
@@ -545,10 +607,10 @@ document.addEventListener('click',e=>{
   else if(a==='out')signOut(auth);
   else if(a==='lists')listSheet();
   else if(a==='disp')displaySheet();
-  else if(a==='openh'){V.view='hh';V.pid=HH+b.dataset.hid;render();scrollTo(0,0)}
+  else if(a==='openh')goView('hh',HH+b.dataset.hid);
   else if(a==='edith')hhSheet(hidOf(V.pid));
-  else if(a==='cards'){V.view='cards';render();scrollTo(0,0)}
-  else if(a==='todo'){V.view='todo';render();scrollTo(0,0)}
+  else if(a==='cards')goView('cards');
+  else if(a==='todo')goView('todo');
   else if(a==='unhh')w('p'+pid,()=>db.collection('people').doc(pid).update({hh:''}));
   else if(a==='covall'){const hid=hidOf(V.pid),occ='xmas-'+V.year,ms=members(hid);setCovered(hid,occ,coveredList(hid,occ).length===ms.length?[]:ms)}
   else if(a==='join'){const id=b.dataset.l;want=id;w('L'+id,()=>updateDoc(listRef(id),{members:arrayUnion(uid),invites:arrayRemove(myEmail),['emails.'+uid]:myEmail}))}
