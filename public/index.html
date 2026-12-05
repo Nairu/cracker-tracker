@@ -95,7 +95,14 @@ import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,sendPasswordResetE
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot,query,where,arrayUnion,arrayRemove,writeBatch} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js';
 
 /* Paste your web app config from Firebase console → Project settings → Your apps. It is not a secret; firestore.rules does the protecting. */
-const firebaseConfig={apiKey:'REPLACE_ME',authDomain:'REPLACE_ME.firebaseapp.com',projectId:'REPLACE_ME',appId:'REPLACE_ME'};
+const firebaseConfig={
+  apiKey:'AIzaSyB4bCR0nBrZEHnMT7gdKdExfkI4B9een00',
+  authDomain:'cracker-tracker-483fd.firebaseapp.com',
+  projectId:'cracker-tracker-483fd',
+  storageBucket:'cracker-tracker-483fd.firebasestorage.app',
+  messagingSenderId:'864426611618',
+  appId:'1:864426611618:web:e0fa49d4ca8e3cdd9fd8fb'
+};
 
 const fbApp=initializeApp(firebaseConfig),auth=getAuth(fbApp);
 const fs=initializeFirestore(fbApp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
