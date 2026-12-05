@@ -88,6 +88,7 @@ label.bud{display:flex;justify-content:space-between;align-items:center;gap:10px
 <button id="fab" data-act="fab" hidden>+ Person</button>
 <div class="ov" id="ov"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
+<input type="file" id="impf" accept=".json,application/json" hidden>
 
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js';
@@ -181,7 +182,7 @@ function listHome(){
   h+=`<div class="list">${pids.map(pid=>tagCard(pid,occ)).join('')}</div>`;
   const rest=Object.keys(S.people).filter(id=>!pids.includes(id)).sort(byName);
   if(rest.length)h+=`<details class="rest"${V.restOpen?' open':''}><summary>Everyone else (${rest.length})</summary>${rest.map(id=>`<div class="row"><button class="lnk name" data-act="open" data-pid="${esc(id)}">${esc(S.people[id].name)}</button>${canWrite?`<button class="lnk" data-act="addto" data-pid="${esc(id)}">Add to ${V.year}</button>`:''}</div>`).join('')}</details>`;
-  return h+`<div class="sh" style="margin-top:36px"><button class="lnk" data-act="csv">Download everything (CSV)</button><button class="lnk" data-act="out" style="color:var(--mute)">Sign out</button></div>`
+  return h+`<div class="sh" style="margin-top:36px"><button class="lnk" data-act="csv">Download CSV</button><button class="lnk" data-act="imp">Import file</button><button class="lnk" data-act="out" style="color:var(--mute)">Sign out</button></div>`
 }
 function heroPerson(){
   const p=S.people[V.pid],n=nextBday(p);
@@ -334,10 +335,51 @@ document.addEventListener('click',e=>{
   else if(a==='rmx'){const k=bKey(b.dataset.occ,V.pid);w('b'+k,()=>db.collection('budgets').doc(k).delete())}
   else if(a==='fab'){if(V.view==='home')personSheet(null);else giftSheet(null,{occ:'xmas-'+V.year})}
   else if(a==='csv')exportCsv();
+  else if(a==='imp'){const f=$('#impf');f.value='';f.click()}
   else if(a==='out')signOut(auth);
   else if(a==='lists')listSheet();
   else if(a==='join'){const id=b.dataset.l;want=id;w('L'+id,()=>updateDoc(listRef(id),{members:arrayUnion(uid),invites:arrayRemove(myEmail),['emails.'+uid]:myEmail}))}
   else if(a==='decline'){const id=b.dataset.l;w('L'+id,()=>updateDoc(listRef(id),{invites:arrayRemove(myEmail)}))}
+});
+/* Import: a JSON file of {people:[{key,name,bday,byear,notes}], gifts:[{id,person,title,status,occ,price,link,tag,notes}], budgets:[{person,occ,amount}]}.
+   People are matched to the current list by name; gift ids and budget keys are stable, so re-importing a file never duplicates. */
+const OCC=/^(xmas|bday)-\d{4}$/,ID=/^[\w-]{1,60}$/;
+const numOrNull=v=>{if(v==null||v==='')return null;const n=+v;return isFinite(n)?n:null};
+function importPlan(d){
+  if(!d||!Array.isArray(d.people))throw new Error('bad file');
+  const byName={},keyToId={},newPeople=[],gifts=[],budgets=[];
+  for(const[id,p]of Object.entries(S.people))byName[String(p.name||'').trim().toLowerCase()]=id;
+  for(const p of d.people){
+    const name=String(p.name||'').trim();if(!name||p.key==null)continue;const ex=byName[name.toLowerCase()];
+    if(ex){keyToId[p.key]=ex;continue}
+    const id=ID.test(p.id||'')?p.id:doc(collection(fs,'lists',curList,'people')).id;keyToId[p.key]=id;byName[name.toLowerCase()]=id;
+    newPeople.push({id,data:{name,bday:/^\d\d-\d\d$/.test(p.bday||'')?p.bday:'',byear:+p.byear||null,notes:String(p.notes||''),created:Date.now()}});
+  }
+  for(const g of d.gifts||[]){
+    const pid=keyToId[g.person],title=String(g.title||'').trim();if(!pid||!title)continue;
+    gifts.push({id:ID.test(g.id||'')?g.id:null,data:{pid,title,status:ST.includes(g.status)?g.status:'Idea',occ:OCC.test(g.occ||'')?g.occ:'',price:numOrNull(g.price),link:String(g.link||''),tag:String(g.tag||''),notes:String(g.notes||''),created:Date.now(),updated:Date.now()}});
+  }
+  for(const b of d.budgets||[]){const pid=keyToId[b.person];if(pid&&OCC.test(b.occ||''))budgets.push({occ:b.occ,pid,amount:numOrNull(b.amount)})}
+  return{newPeople,gifts,budgets,matched:Object.keys(keyToId).length-newPeople.length}
+}
+$('#impf').addEventListener('change',async e=>{
+  const file=e.target.files&&e.target.files[0];if(!file||!curList)return;let plan;
+  try{plan=importPlan(JSON.parse(await file.text()))}catch(err){toast("That isn't an import file");return}
+  const safe=plan.gifts.every(g=>g.id);
+  openSheet(`${head('Import')}<p>Into <b>${esc((lists[curList]||{}).name)}</b>:</p>
+  <p>${plan.newPeople.length} new ${plan.newPeople.length===1?'person':'people'}${plan.matched?`, plus ${plan.matched} already here (matched by name)`:''}<br>${plan.gifts.length} gifts and ideas<br>${plan.budgets.length} budgets</p>
+  <p class="hint">${safe?"Importing the same file again won't create duplicates.":'Importing this file twice would duplicate its gifts.'}</p>
+  <div class="acts"><button type="button" class="btn" data-no>Cancel</button><button type="button" class="btn pri" data-go>Import</button></div>`);
+  sh.querySelector('[data-no]').onclick=closeSheet;
+  sh.querySelector('[data-go]').onclick=async()=>{
+    closeSheet();const lid=curList;
+    const writes=[...plan.newPeople.map(p=>[doc(fs,'lists',lid,'people',p.id),p.data]),
+      ...plan.gifts.map(g=>[g.id?doc(fs,'lists',lid,'gifts',g.id):doc(collection(fs,'lists',lid,'gifts')),g.data]),
+      ...plan.budgets.map(b=>[doc(fs,'lists',lid,'budgets',bKey(b.occ,b.pid)),b])];
+    toast('Importing '+writes.length+' items…');
+    try{for(let i=0;i<writes.length;i+=400){const bt=writeBatch(fs);writes.slice(i,i+400).forEach(([r,v])=>bt.set(r,v));await bt.commit()}toast('Imported '+writes.length+' items')}
+    catch(err){toast(safe?"Import stopped partway. Run it again to finish.":"Import stopped partway.")}
+  };
 });
 function exportCsv(){
   const c=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
